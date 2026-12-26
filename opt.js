@@ -1,0 +1,76 @@
+// 買い方をさがす。3着までの並び3,360通りの確率と、全券種のオッズから、
+// 「当たれば必ず予算のm倍以上もどる」買い目だけで組む。お金は100円単位。
+(function(g){
+const KIND=['単勝','複勝','枠連','馬連','ワイド','馬単','3連複','3連単'];
+const RATE={単勝:.8,複勝:.8,枠連:.775,馬連:.775,ワイド:.775,馬単:.75,'3連複':.75,'3連単':.725};
+function build(d){
+  const N=d.win.length;
+  const O=[],ix=new Int32Array(8192).fill(-1);
+  for(let a=0;a<N;a++)for(let b=0;b<N;b++)if(b!==a)for(let c=0;c<N;c++)if(c!==a&&c!==b){ix[a*400+b*20+c]=O.length;O.push([a,b,c]);}
+  const n=O.length,P=new Float64Array(n),PT=new Float64Array(n),PM=new Float64Array(n);let s=0,st=0,sm=0;
+  for(let i=0;i<n;i++){P[i]=d.P[i];PT[i]=d.PT[i];PM[i]=d.PM[i];s+=P[i];st+=PT[i];sm+=PM[i];}
+  for(let i=0;i<n;i++){P[i]/=s;PT[i]/=st;PM[i]/=sm;}
+  const T=[],I=(a,b,c)=>ix[a*400+b*20+c];
+  // pay: 複勝とワイドは、一緒に来た馬しだいで戻りが変わるので、並びごとの戻りを持つ
+  const add=(k,no,lo,hi,hit,f)=>{if(!(lo>0))return;let p=0,pt=0,pm=0,e=0;const pay=f?new Float32Array(hit.length):null;hit.forEach((h,i)=>{p+=P[h];pt+=PT[h];pm+=PM[h];if(f){const v=Math.max(lo,Math.min(hi,Math.floor(f(O[h])*10)/10));pay[i]=v;e+=P[h]*v;}else e+=P[h]*lo;});
+    T.push({k,no,lo,hi,mid:p?e/p:lo,pay,hit:Int32Array.from(hit),p,pt,pm,ev:e,evc:e*Math.exp(-.2*Math.abs(Math.log((pt+1e-9)/(pm+1e-9))))});};
+  const WW=new Float64Array(400);d.wide.forEach(([a,b],i)=>{WW[(a-1)*20+b-1]=WW[(b-1)*20+a-1]=d.ww[i];});
+  const by1=[],in3=[];for(let i=0;i<N;i++){by1.push([]);in3.push([]);}
+  O.forEach((o,k)=>{by1[o[0]].push(k);in3[o[0]].push(k);in3[o[1]].push(k);in3[o[2]].push(k);});
+  for(let i=0;i<N;i++){add(0,[i+1],d.win[i],d.win[i],by1[i]);if(d.plc[i])add(1,[i+1],d.plc[i][0],d.plc[i][1],in3[i],t=>.8*(d.pw[i]+(1-d.pw[t[0]]-d.pw[t[1]]-d.pw[t[2]])/3)/d.pw[i]);}
+  const top2=(a,b)=>{const r=[];for(let c=0;c<N;c++)if(c!==a&&c!==b)r.push(I(a,b,c));return r;};
+  const fr=i=>d.frm?d.frm[i]-1:i>>1;
+  for(const [a,b,o] of d.waku){const h=[];for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(i!==j){const x=fr(i)+1,y=fr(j)+1;if((x===a&&y===b)||(x===b&&y===a))h.push(...top2(i,j));}add(2,[a,b],o,o,h);}
+  for(const [a,b,o] of d.umaren)add(3,[a,b],o,o,[...top2(a-1,b-1),...top2(b-1,a-1)]);
+  for(const [a,b,l,h] of d.wide){const r=[];for(let c=0;c<N;c++)if(c!==a-1&&c!==b-1)for(const [x,y,z] of [[a-1,b-1,c],[b-1,a-1,c],[a-1,c,b-1],[b-1,c,a-1],[c,a-1,b-1],[c,b-1,a-1]])r.push(I(x,y,z));const w=WW[(a-1)*20+b-1];add(4,[a,b],l,h,r,t=>.775*(w+(1-WW[t[0]*20+t[1]]-WW[t[0]*20+t[2]]-WW[t[1]*20+t[2]])/3)/w);}
+  for(const [a,b,o] of d.umatan)add(5,[a,b],o,o,top2(a-1,b-1));
+  for(const [a,b,c,o] of d.trio){const [x,y,z]=[a-1,b-1,c-1];add(6,[a,b,c],o,o,[I(x,y,z),I(x,z,y),I(y,x,z),I(y,z,x),I(z,x,y),I(z,y,x)]);}
+  d.tri.forEach((o,k)=>{if(o)add(7,O[k].map(v=>v+1),o,o,[k]);});
+  // 結果ごとに、当たる券の番号
+  const cnt=new Int32Array(n+1);for(const t of T)for(const h of t.hit)cnt[h+1]++;for(let i=0;i<n;i++)cnt[i+1]+=cnt[i];const lst=new Int32Array(cnt[n]),pos=cnt.slice();T.forEach((t,q)=>{for(const h of t.hit)lst[pos[h]++]=q;});
+  return {O,n,P,PT,PM,T,cnt,lst,d};
+}
+function rng(s){return ()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const nrm=r=>Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(6.2832*r());
+// 当たる確率をいちばん大きくする。U=100円の数, m=最低の戻り(予算の倍), max=点数の上限, use=使う券種
+function* coverGen(M,U,m,max,use,safe=.97,tries=2000,seed=7){
+  const {T,P,n,cnt,lst}=M,K=T.length,cost=new Int32Array(K),ok=new Uint8Array(K);
+  for(let q=0;q<K;q++){const t=T[q],s=(t.k===1||t.k===4)?safe*.98:safe;cost[q]=Math.max(1,Math.ceil(m*U/(t.lo*s)-1e-9));ok[q]=use[t.k]&&cost[q]<=U&&t.p>0?1:0;}
+  const gain0=new Float64Array(K);for(let q=0;q<K;q++)gain0[q]=ok[q]?T[q].p:0;
+  const r=rng(seed);let best=null,cur=null;const RS=250; // RS回ごとに、はじめから組み直す（行き止まりにはまらないように）
+  const fill=(S,noise)=>{const un=new Uint8Array(n).fill(1),gain=gain0.slice();let left=U,p=0;const cov=q=>{for(const h of T[q].hit)if(un[h]){un[h]=0;p+=P[h];for(let z=cnt[h];z<cnt[h+1];z++)gain[lst[z]]-=P[h];}left-=cost[q];};
+    for(const q of S)cov(q);S=S.slice();const nz=noise?Float64Array.from({length:K},()=>Math.exp(noise*nrm(r))):null;
+    while(left>0&&S.length<max){let b=-1,bv=0;for(let q=0;q<K;q++)if(ok[q]&&cost[q]<=left&&gain[q]>1e-9){let v=gain[q]/cost[q];if(max-S.length<=2)v=gain[q]/Math.sqrt(cost[q]);if(nz)v*=nz[q];if(v>bv){bv=v;b=q;}}if(b<0)break;S.push(b);cov(b);}
+    return {S,p,left};};
+  for(let t=0;t<tries;t++){let c;if(t%RS===0)cur=null;if(!cur||t%RS<24)c=fill([],t?0.10+.25*r():0);else{const S=cur.S.slice(),k=1+Math.floor(r()*Math.min(4,S.length));for(let i=0;i<k;i++)S.splice(Math.floor(r()*S.length),1);c=fill(S,.05+.35*r());}
+    if(!cur||c.p>cur.p+1e-9||(Math.abs(c.p-cur.p)<1e-9&&c.S.length<cur.S.length))cur=c;if(!best||cur.p>best.p+1e-9||(Math.abs(cur.p-best.p)<1e-9&&cur.S.length<best.S.length))best=cur;if(t%20===19)yield t/tries;}
+  return finish(M,best.S.map(q=>[q,cost[q]]),U,best.left);
+}
+// 余ったお金は、選んだ中で期待値の高い券に足す
+function finish(M,L,U,left){
+  if(!L.length)return null;L=L.map(x=>x.slice());const {T}=M;
+  if(left>0){let b=0;for(let i=1;i<L.length;i++)if(T[L[i][0]].evc>T[L[b][0]].evc)b=i;L[b][1]+=left;}
+  return stat(M,L,U);
+}
+function stat(M,L,U){
+  const {T,P,PM,n}=M,lo=new Float64Array(n),mid=new Float64Array(n);for(const [q,u] of L){const t=T[q];t.hit.forEach((h,i)=>{lo[h]+=u*t.lo;mid[h]+=u*(t.pay?t.pay[i]:t.lo);});}
+  let p=0,ev=0,em=0,mn=1e9,mx=0;const bk=[];for(let i=0;i<n;i++)if(lo[i]>0){p+=P[i];ev+=P[i]*mid[i];em+=PM[i]*mid[i];if(lo[i]<mn)mn=lo[i];if(mid[i]>mx)mx=mid[i];bk.push([mid[i],P[i]]);}
+  bk.sort((a,b)=>a[0]-b[0]);let c=0,med=0;for(const [v,q] of bk){c+=q;if(c>=p/2){med=v;break;}}
+  L.sort((a,b)=>b[1]*T[b[0]].p-a[1]*T[a[0]].p);
+  return {L:L.map(([q,u])=>({...T[q],u,q})),U,p,ev:ev/U,em:em/U,min:mn/U,max:mx/U,med:med/U,avg:p?ev/p/U:0};
+}
+// 期待値をいちばん大きくする。当たれば必ず予算のm倍以上、全体の当たる確率はPMIN[m]以上。
+// 当たる確率が5%より低い券は、計算の誤差で期待値が高く見えやすいので使わない
+const PMIN={1:.5,1.5:.4,2:.3,3:.2,5:.12,10:.06};
+function* evGen(M,U,m,max,use,pmin=PMIN[m]||.1,safe=.97,tp=.05){
+  const {T,P,n}=M,K=T.length,cost=new Int32Array(K),C=[];for(let q=0;q<K;q++){const t=T[q],s=(t.k===1||t.k===4)?safe*.98:safe;cost[q]=Math.max(1,Math.ceil(m*U/(t.lo*s)-1e-9));if(use[t.k]&&cost[q]<=U&&t.p>=tp)C.push(q);}
+  C.sort((a,b)=>T[b].evc-T[a].evc);const top=C.slice(0,60),pool=C.slice(0,420);let best=null,step=0;
+  for(const a of top){const un=new Uint8Array(n).fill(1);let S=[a],left=U-cost[a],p=0;for(const h of T[a].hit){un[h]=0;p+=P[h];}
+    while(p<pmin&&S.length<max){let b=-1,bv=1e18,bg=0;for(const q of pool)if(cost[q]<=left&&!S.includes(q)){let g=0;for(const h of T[q].hit)if(un[h])g+=P[h];if(g<.004)continue;const v=(cost[q]*(T[a].evc-T[q].evc)/U+1e-4)/Math.min(g,pmin-p+.01);if(v<bv){bv=v;b=q;bg=g;}}if(b<0)break;S.push(b);left-=cost[b];for(const h of T[b].hit)if(un[h]){un[h]=0;p+=P[h];}}
+    if(p>=pmin||!best){const u=S.map(q=>[q,cost[q]]);u[0][1]+=left;const e=u.reduce((s,[q,x])=>s+x*T[q].evc,0)/U,okp=p>=pmin;if(!best||(okp&&!best.okp)||(okp===best.okp&&e>best.e))best={u,e,okp};}
+    if(++step%6===0)yield step/top.length;}
+  return best?stat(M,best.u,U):null;
+}
+const run=g=>{let r=g.next();while(!r.done)r=g.next();return r.value;};
+g.OPT={build,coverGen,evGen,run,KIND,RATE};
+})(typeof window==='undefined'?globalThis:window);

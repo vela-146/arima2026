@@ -164,8 +164,8 @@ const autoN=u=>S.max||(u<=10?5:u<=50?8:12);
 let job=0;const cache=new Map();
 const units=()=>Math.max(1,Math.floor(S.yen/100));
 function chunk(gen,id,done,prog){const step=()=>{if(id!==job)return;const t=performance.now();let r;do{r=gen.next();}while(!r.done&&performance.now()-t<14);if(r.done)done(r.value);else{prog&&prog(r.value);setTimeout(step,0);}};step();}
-// 使う券種。自分で選んでいないときは、的中率重視だけ単勝・複勝・枠連を外す
-const useOf=tab=>S.tc?S.use:tab||S.ax.length?[1,1,1,1,1,1,1,1]:[0,0,0,1,1,1,1,1];
+// 使う券種。的中率重視では、ほかの券種があるかぎり単勝・複勝・枠連を使わない
+const useOf=tab=>{if(tab||S.ax.length)return S.use;const v=S.use.map((x,i)=>i<3?0:x);return v.some(Boolean)?v:S.use;};
 const kk=(m,tab)=>[units(),(tab?'e':'c')+m,autoN(units()),useOf(tab).join('')].join('|');
 function solve(){
   if(wide())S.tab=0;const id=++job,k=kk(S.m,S.tab),U=units();sync();if(S.ax.length){axis(U);return;}const after=r=>{cache.set(k,r);if(id===job){show(r);second(id);}};
@@ -201,12 +201,12 @@ function setPt(i){if(S.ax.includes(i))return;S.pt=S.pt.includes(i)?S.pt.filter(x
 const dt=()=>{const m=/(\d+)-(\d+)-(\d+) (\d+):(\d+)/.exec(D.at);return m?`${+m[2]}月${+m[3]}日 ${+m[4]}時${m[5]}分`:'';};
 function sync(){
   const press=(id,f)=>document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',!!f(i)));
-  press('yq',i=>YQ[i]===S.yen);press('kq',i=>useOf(S.tab)[i]);press('ax',i=>S.ax.includes(i));press('pt',i=>S.pt.includes(i));{const A=S.ax.length>0;$('ptw').hidden=!A;$('ptn').textContent=S.pt.length?S.pt.length+'頭':'自動';$('ptc').hidden=!S.pt.length;[...$('pt').children].forEach((b,i)=>b.disabled=S.ax.includes(i));$('axc').hidden=!A;$('axn').textContent=S.ax.map(i=>S.ax.length>2?SN[i]:H[i][0]).join('・');$('tabs').hidden=A;$('axt').hidden=!A;$('axt').textContent=`軸 ${S.ax.map(i=>i+1).join('・')}`;if(!A)$('tbB').textContent='回収率重視';const q=$('axb');if(q)q.textContent=S.ax.includes(S.horse)?'軸から外す':'軸にする';}press('nq',i=>NQ[i][0]===S.max);$('ta').setAttribute('aria-selected',!S.tab);$('tb').setAttribute('aria-selected',!!S.tab);save();
+  press('yq',i=>YQ[i]===S.yen);press('kq',i=>S.use[i]);press('ax',i=>S.ax.includes(i));press('pt',i=>S.pt.includes(i));{const A=S.ax.length>0;$('ptw').hidden=!A;$('ptn').textContent=S.pt.length?S.pt.length+'頭':'自動';$('ptc').hidden=!S.pt.length;[...$('pt').children].forEach((b,i)=>b.disabled=S.ax.includes(i));$('axc').hidden=!A;$('axn').textContent=S.ax.map(i=>S.ax.length>2?SN[i]:H[i][0]).join('・');$('tabs').hidden=A;$('axt').hidden=!A;$('axt').textContent=`軸 ${S.ax.map(i=>i+1).join('・')}`;if(!A)$('tbB').textContent='回収率重視';const q=$('axb');if(q)q.textContent=S.ax.includes(S.horse)?'軸から外す':'軸にする';}press('nq',i=>NQ[i][0]===S.max);$('ta').setAttribute('aria-selected',!S.tab);$('tb').setAttribute('aria-selected',!!S.tab);save();
 }
 function buyInit(){
   $('yq').innerHTML=YQ.map(v=>`<button>${yenf(v)}円</button>`).join('');$('kq').innerHTML=OPT.KIND.map(v=>`<button>${v}</button>`).join('');$('nq').innerHTML=NQ.map(([,l])=>`<button>${l}</button>`).join('');
   const on=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;f([...$(id).children].indexOf(b));solve();});
-  on('yq',i=>{S.yen=YQ[i];$('yen').value=yenf(S.yen);});on('nq',i=>S.max=NQ[i][0]);on('kq',i=>{const u=useOf(S.tab).slice();u[i]=u[i]?0:1;if(!u.some(Boolean))u[i]=1;S.use=u;S.tc=1;});
+  on('yq',i=>{S.yen=YQ[i];$('yen').value=yenf(S.yen);});on('nq',i=>S.max=NQ[i][0]);on('kq',i=>{const u=S.use.slice();u[i]=u[i]?0:1;if(!u.some(Boolean))u[i]=1;S.use=u;});
   $('ax').innerHTML=H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');$('ax').onclick=e=>{const k=[...$('ax').children].indexOf(e.target.closest('button'));if(k>=0)setAx(k);};$('axc').onclick=()=>{S.ax=[];S.pt=[];AX=null;solve();};$('pt').innerHTML=$('ax').innerHTML;$('pt').onclick=e=>{const k=[...$('pt').children].indexOf(e.target.closest('button'));if(k>=0)setPt(k);};$('ptc').onclick=()=>{S.pt=[];AX=null;solve();};
   $('res').addEventListener('click',e=>{const r=e.target.closest('.wy tr[data-i]');if(r){AI=+r.dataset.i;axisDraw();}});
   let ww=wide();addEventListener('resize',()=>{if(wide()!==ww){ww=wide();solve();}});
@@ -275,7 +275,7 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${D0.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(c[i+1]).toFixed(1)).join('')}" clip-path="url(#cvc)" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${sm?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12270204','a/poster1.jpg?v=12270204','a/poster2.jpg?v=12270204'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12270207','a/poster1.jpg?v=12270207','a/poster2.jpg?v=12270207'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();AX=null;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('arima26',JSON.stringify(s));}catch(e){}};

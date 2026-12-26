@@ -275,7 +275,7 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${D0.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(c[i+1]).toFixed(1)).join('')}" clip-path="url(#cvc)" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${sm?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12270218','a/poster1.jpg?v=12270218','a/poster2.jpg?v=12270218'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12270222','a/poster1.jpg?v=12270222','a/poster2.jpg?v=12270222'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();AX=null;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('arima26',JSON.stringify(s));}catch(e){}};

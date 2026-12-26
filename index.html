@@ -5,7 +5,7 @@
 <meta property="og:description" content="第71回 有馬記念　12月27日(日) 15:40　中山11R 芝2500m">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vela-146.github.io/arima2026/">
-<meta property="og:image" content="https://vela-146.github.io/arima2026/a/og.jpg?v=12270218">
+<meta property="og:image" content="https://vela-146.github.io/arima2026/a/og.jpg?v=12270222">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="a/icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49,7 +49,7 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;border-radi
 #scr.full{position:fixed;z-index:99;inset:0;aspect-ratio:auto;width:100vw;height:100dvh}#scr.full.rot{width:100dvh;height:100vw;transform:rotate(90deg);transform-origin:0 0;left:100vw;right:auto;bottom:auto}#scr #out{position:absolute;right:10px;top:10px;display:none;background:#000a;color:#fff;border:0;width:48px;height:48px;font-size:24px;line-height:1}#scr.full #out{display:block}#scr.full .hud.r{right:70px}
 </style>
 <header class="w top"><div class="ttl"><h1>有馬記念シミュレーター</h1><p>第71回　12月27日(日) 15:40　中山11R 芝2500m</p></div></header>
-<div class="film"><div class="w"><div class="fw"><div id="scr"><canvas id="rv" width="1920" height="1080"></canvas><canvas id="cf" width="1920" height="1080"></canvas><img class="poster" id="poster" alt="第71回 有馬記念" src="a/poster.jpg?v=12270218">
+<div class="film"><div class="w"><div class="fw"><div id="scr"><canvas id="rv" width="1920" height="1080"></canvas><canvas id="cf" width="1920" height="1080"></canvas><img class="poster" id="poster" alt="第71回 有馬記念" src="a/poster.jpg?v=12270222">
 <div class="hud t" id="hudt" hidden><span>有馬記念</span><span class="n" id="clk">0.0</span></div><div class="hud r" id="hudr" hidden></div><div class="hud l" id="hudl" hidden></div><div class="sub" id="cc"></div><div id="load" hidden></div><div class="pbar" id="pbar" hidden><i></i></div>
 <button class="big" id="big" aria-label="スタート"><span><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M4 1.5v17l14-8.500z"/></svg>スタート</span></button><button id="out" aria-label="もとの大きさに戻す">×</button></div>
 <div class="trk" id="trk"><div><canvas id="tmap" role="img" aria-label="コースのどこを走っているか"></canvas><div class="ti"><span id="tgr"></span><span id="tsp"></span></div><div class="ti" id="tlp"></div></div><canvas id="tform" role="img" aria-label="16頭の隊列。前後と内外の位置"></canvas><div><div class="th"><span class="n" id="tclk">0:00.0</span><span id="th1">秒差</span><span id="th2">時速km</span></div><ol class="t3" id="t3"></ol></div></div>
@@ -74,7 +74,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:900;min-height:44px;d
 
 
 <style>
-.p3{grid-template-areas:"a" "b" "c"}@media(min-width:900px){.p3{grid-template-areas:"a b" "c b";grid-template-rows:auto 1fr}}#cv{width:100%;height:clamp(300px,62vw,440px);display:block;overflow:visible}#cv text{font:700 14px var(--num);fill:var(--ink)}#cv .ax{fill:var(--sub);font:400 13px "Noto Sans JP",sans-serif}#cv path{fill:none;stroke-width:2.5;stroke-linejoin:round}
+.p3{grid-template-areas:"a" "b" "c"}@media(min-width:900px){.p3{grid-template-areas:"a b" "c b";grid-template-rows:auto 1fr}}#cv{width:100%;height:clamp(300px,62vw,440px);display:block;overflow:visible}#cv text{font:700 14px var(--num);fill:var(--ink)}#cv .ax{fill:var(--sub);font:400 13px "Noto Sans JP",sans-serif}#cv path{fill:none;stroke-width:2.5;stroke-linejoin:round}@media(max-width:700px){#cv{height:340px}#cv path{stroke-width:1.6}}
 .gap{margin-top:44px}</style>
 <style>
 .bw{margin-inline:calc(-1*max(16px,3vw));padding-inline:max(16px,3vw)}.ba{display:flex;border-block:3px solid var(--line);width:max-content;min-width:100%}.ba button{flex:1 0 62px;display:flex;flex-direction:column;align-items:center;border:0;border-left:1px solid var(--line);background:none;padding:0 0 8px;font-size:14px;line-height:1.2}.ba button:first-child{border-left:0}.ba button[aria-pressed=true]{background:light-dark(#fff,#2a271d)}.ba .f{width:100%;height:34px;display:grid;place-items:center;font:700 21px/1 var(--num);border-bottom:1px solid var(--line)}.ba .m{height:34px;display:grid;place-items:center;font-size:23px;font-weight:900;color:var(--red)}.ba .v{writing-mode:vertical-rl;font-weight:900;font-size:18px;letter-spacing:-.06em;height:9.6em;display:flex;align-items:center}.ba .j{writing-mode:vertical-rl;font-size:14px;height:6.6em;display:flex;align-items:center;color:var(--sub)}.ba .n{font-size:20px;line-height:1.25}.ba small{font-size:13px;color:var(--sub)}
@@ -159,4 +159,4 @@ section{padding-block:clamp(40px,3.6vw,76px)}
 @media(min-width:1100px){.ttl{display:flex;align-items:baseline;gap:clamp(18px,1.6vw,34px)}.ttl h1{font-size:clamp(40px,3.1vw,72px)}.ttl p{font-size:clamp(16px,1.15vw,23px);margin:0;white-space:nowrap}.sm{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}#cv{height:clamp(420px,34vw,640px)}.pg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
-<script src="opt.js?v=12270218"></script><script src="gen.js?v=12270218"></script><script src="rt.js?v=12270218"></script><script src="live.js?v=12270218"></script><script src="voice.js?v=12270218"></script><script src="say.js?v=12270218"></script><script src="app.js?v=12270218"></script></body></html>
+<script src="opt.js?v=12270222"></script><script src="gen.js?v=12270222"></script><script src="rt.js?v=12270222"></script><script src="live.js?v=12270222"></script><script src="voice.js?v=12270222"></script><script src="say.js?v=12270222"></script><script src="app.js?v=12270222"></script></body></html>

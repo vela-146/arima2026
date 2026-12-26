@@ -71,6 +71,38 @@ function* evGen(M,U,m,max,use,pmin=PMIN[m]||.1,safe=.97,tp=.05){
     if(++step%6===0)yield step/top.length;}
   return best?stat(M,best.u,U):null;
 }
+// ---- 軸の馬を決めたときの、買い方くらべ ----
+// A=軸の馬（0から）, U=100円の数, use=使う券種, max=点数の上限。どの券が当たっても戻りがそろうように金額を分ける
+function spread(M,ids,U){const {T}=M,n=ids.length;if(!n||n>U)return null;const w=ids.map(q=>1/T[q].lo),z=w.reduce((a,b)=>a+b,0);let left=U;const L=ids.map((q,i)=>{const u=Math.max(1,Math.floor(U*w[i]/z));left-=u;return [q,u];});
+  while(left<0){let b=-1,v=-1;L.forEach((x,i)=>{const y=(x[1]-1)*T[x[0]].lo;if(x[1]>1&&y>v){v=y;b=i;}});if(b<0)return null;L[b][1]--;left++;}
+  while(left>0){let b=0,v=1e18;L.forEach((x,i)=>{const y=x[1]*T[x[0]].lo;if(y<v){v=y;b=i;}});L[b][1]++;left--;}
+  return stat(M,L,U);}
+function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）。空なら自動
+  const {T}=M,n=A.length,ax=new Set(A.map(a=>a+1)),I=x=>ax.has(x),out=[],lim=max||Math.min(U,30);
+  const D=[]; // [券種, 型の名前, 合う券なら相手の番号の列を返す, 相手をえらぶか]
+  const one=n===1,all=t=>t.no.every(I)?[]:null,rest=t=>t.no.filter(x=>!I(x));
+  D.push([0,one?'':'それぞれ',t=>I(t.no[0])?[]:null,0]);if(one)D.push([1,'',t=>I(t.no[0])?[]:null,0]);
+  if(n===2){D.push([4,'2頭',all,0]);D.push([3,'2頭',all,0]);}
+  if(n>2){D.push([4,'BOX',all,0]);D.push([3,'BOX',all,0]);}
+  D.push([4,'流し',t=>t.no.some(I)?rest(t):null,1]);D.push([3,'流し',t=>t.no.some(I)?rest(t):null,1]);
+  D.push([5,'1着固定',t=>I(t.no[0])?rest(t):null,1]);
+  if(n>2)D.push([6,'BOX',all,0]);
+  D.push([6,one?'軸1頭流し':'軸2頭流し',t=>t.no.filter(I).length>=Math.min(2,n)?rest(t):null,1]);
+  if(n>2)D.push([7,'BOX',all,0]);
+  D.push([7,one?'1着固定':'1・2着固定',one?t=>I(t.no[0])?rest(t):null:t=>I(t.no[0])&&I(t.no[1])?rest(t):null,1]);
+  for(const [k,f,ok,sel] of D){if(!use[k])continue;const C=[];T.forEach((t,q)=>{if(t.k!==k||!(t.p>0))return;const r=ok(t);if(r)C.push([q,r]);});if(!C.length)continue;
+    if(!sel){const r=C.length<=lim?spread(M,C.map(c=>c[0]),U):null;if(r)out.push({k,f,r,pt:[]});else out.push({k,f,r:null,need:C.length});continue;}
+    // 相手は、軸と一緒に来る確率の高い順。何頭にするかは、当たりやすさと戻りのつり合いで決める
+    if(Pt&&Pt.length){const S=new Set(Pt.map(x=>x+1)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(!ids.length||!C.some(c=>c[1].length&&c[1].every(x=>S.has(x))))continue;const r=ids.length<=(max||U)?spread(M,ids,U):null;out.push(r?{k,f,r,pt:Pt.map(x=>x+1)}:{k,f,r:null,need:ids.length});continue;}
+    const w={};for(const [q,r] of C)for(const x of r)w[x]=(w[x]||0)+T[q].p;const R=Object.keys(w).map(Number).sort((a,b)=>w[b]-w[a]);let best=null;
+    for(let m=k>5&&one?2:1;m<=Math.min(8,R.length);m++){const S=new Set(R.slice(0,m)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(ids.length>lim)break;const r=spread(M,ids,U);if(!r)break;if(r.min<1&&best)break;
+      const evc=r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,v=Math.log(evc)+.36*Math.log(r.p)-.012*ids.length-(r.min<1?1:0)-(m<3&&n<3?.06*(3-m):0);if(!best||v>best.v)best={v,r,pt:R.slice(0,m).sort((a,b)=>a-b)};}
+    if(best&&best.r.min>=1)out.push({k,f,r:best.r,pt:best.pt});}
+  const E=o=>o.r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,top=(f,g)=>{let b=-1,bv=-1e9;out.forEach((o,i)=>{if(!o.r||o.r.min<1||!g(o))return;const v=f(o);if(v>bv){bv=v;b=i;}});return b;};
+  // おすすめ：2頭以上を当てる券のうち、当たりやすさと戻りの見込みのつり合いがいちばんいいもの（的中率10%以上。なければ全部から）
+  const bal=o=>Math.log(E(o))+.22*Math.log(o.r.p);let best=top(bal,o=>o.k>1&&o.r.p>=.1);if(best<0)best=top(bal,o=>o.k>1);if(best<0)best=top(bal,()=>true);
+  return {L:out,best,hit:top(o=>o.r.p,()=>true),ev:top(E,()=>true),big:top(o=>o.r.min,o=>o.r.p>=.01)};
+}
 const run=g=>{let r=g.next();while(!r.done)r=g.next();return r.value;};
-g.OPT={build,coverGen,evGen,run,KIND,RATE};
+g.OPT={build,coverGen,evGen,styles,run,KIND,RATE};
 })(typeof window==='undefined'?globalThis:window);

@@ -126,8 +126,9 @@ function make(g,o={}){
   for(const ph of Z)if(fits(T,ph)){T=say(T,ph,'g','win')+.45;break;}
   for(const ph of (w===0?[[['x_cd']]]:[]).concat(E))if(fits(T,ph)&&!out[out.length-1].p.some(q=>q[1]===ph[0][0])){say(T,ph,'g','end');break;}}
  // ---- 向こう正面：先頭から最後方まで、16頭ぜんぶを順に呼ぶ。カメラが先頭から後ろへ動くのに合わせ、3コーナーまでに言い切る ----
- function roll(T){const D=[];let row=[],t=T,nm=0,pf='';
-  while(D.length<16){const k=at(t-.2),i=order(gap[k]).find(q=>!D.includes(q)),n=16-D.length,p=D[D.length-1],tgt=(R1-t)/n-.12,dg=p===undefined?0:gap[k][i]-gap[k][p],dy=p===undefined?0:y[k][i]-y[k][p];
+ // D=もう呼んだ馬, end=言い切る時刻
+ function roll(T,D,end){let row=[],t=T,nm=0,pf='';
+  while(D.length<16){const k=at(t-.2),i=order(gap[k]).find(q=>!D.includes(q)),n=16-D.length,p=D[D.length-1],tgt=(end-t)/n-.12,dg=p===undefined?0:gap[k][i]-gap[k][p],dy=p===undefined?0:y[k][i]-y[k][p];
    const L=n===16?['c_lead2','c_lead1']:n===15?['c_sec']:n===14?['c_thr','c_nx2']:n===1?['c_last1','c_last2']:dg>1.15?['c_far1','c_far2','c_nx1']:dg<.85&&dy>1?['c_out2','c_out1']:dg<.85&&dy<-1?['c_inn1','c_inn2']:['c_nx2','c_nx3','c_nx1'];
    if(n<14&&n>1&&nm<1&&dg<1)L.push('c_nm');let f=L[0],b=1e9;for(const q of L){const c=Math.abs(dur(q,i,8.9)-tgt)+(q===pf?.3:0)+(q==='c_nm'?.12:0)+.16*r();if(c<b){b=c;f=q;}}
    const d=dur(f,i,8.9);nm=f==='c_nm'?nm+1:0;pf=f;row.push([f,i,.09]);D.push(i);last['h'+i]=t;if(n===16)last.lead=t;t+=d+.09;
@@ -136,7 +137,8 @@ function make(g,o={}){
  // ---- 隊列が決まってから3コーナーまで ----
  function mid(T,T1){const said=new Set(),NT_={l1:0,home:0,back:0,l2:0};let fc=0,qc=0,qt=-99;let LEAD=argmin(gap[at(T-.4)]);const ln={on:true,done:order(gap[at(T-.4)]).slice(0,2),n:1};
   const link=(p,i,k)=>{if(p===undefined)return rank[k][i]===1?pick('lead',i):pick('Lnxt',i);const dg=gap[k][i]-gap[k][p],dy=y[k][i]-y[k][p];if(rank[k][i]===16)return pick('Llast',i);if(rank[k][i]===2)return ['c_sec',i];if(rank[k][i]===3&&r()<.75)return ['c_thr',i];return pick(dg>1.15?'Lfar':dg<.85&&dy>1?'Lout':dg<.85&&dy<-1?'Linn':'Lnxt',i);};
-  while(T<T1){if(T>=R0-.3&&T<90&&!said.has('roll')){said.add('roll');T=roll(Math.max(T,R0-.2));continue;}
+  while(T<T1){if(T>=R0-.3&&T<90&&!said.has('roll')){said.add('roll');T=roll(Math.max(T,R0-.2),[],R1);continue;}
+   if(T<21&&!said.has('roll1')){said.add('roll1');ln.on=false;T=roll(T,ln.done,30.3);continue;}
    const k=at(T-.45),o_=order(gap[k]),a=o_[0],C=[],rest=2500-Lm[at(T-.05)],cs=cut0(T);
    if(a!==LEAD&&gap[k][LEAD]>.12)C.push([10,'pass',a]);
    if(gap[k][o_[1]]<.2&&close(o_[1],k,2.5)>.03&&!said.has('side')&&T>20)C.push([7,'side',o_[1]]);

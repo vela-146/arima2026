@@ -158,38 +158,56 @@ const film=(()=>{
   return {init,pay,run,tool,going,sky,isOn:()=>!!(L&&L.isOn()),repaint:()=>L&&L.repaint(),_:()=>({L,g,CC,see,dur,seed})};
 })();
 // ---- 買い方 ----
-const S={yen:3000,m:1,wx:0,wd:-1,go:-1,gd:-1,tab:0,use:[1,1,1,1,1,1,1,1],max:0,horse:0},YQ=[1000,3000,5000,10000,30000],NQ=[[0,'自動'],[3,'3点まで'],[5,'5点まで'],[10,'10点まで'],[20,'20点まで']];
+const S={yen:3000,m:1,wx:0,wd:-1,go:-1,gd:-1,tab:0,use:[1,1,1,1,1,1,1,1],tc:0,ax:[],pt:[],max:0,horse:0},YQ=[1000,3000,5000,10000,30000],NQ=[[0,'自動'],[3,'3点まで'],[5,'5点まで'],[10,'10点まで'],[20,'20点まで']];
 const autoN=u=>S.max||(u<=10?5:u<=50?8:12);
 let job=0;const cache=new Map();
 const units=()=>Math.max(1,Math.floor(S.yen/100));
 function chunk(gen,id,done,prog){const step=()=>{if(id!==job)return;const t=performance.now();let r;do{r=gen.next();}while(!r.done&&performance.now()-t<14);if(r.done)done(r.value);else{prog&&prog(r.value);setTimeout(step,0);}};step();}
-const kk=(m,tab)=>[units(),(tab?'e':'c')+m,autoN(units()),S.use.join('')].join('|');
+// 使う券種。自分で選んでいないときは、的中率重視だけ単勝・複勝・枠連を外す
+const useOf=tab=>S.tc?S.use:tab||S.ax.length?[1,1,1,1,1,1,1,1]:[0,0,0,1,1,1,1,1];
+const kk=(m,tab)=>[units(),(tab?'e':'c')+m,autoN(units()),useOf(tab).join('')].join('|');
 function solve(){
-  if(wide())S.tab=0;const id=++job,k=kk(S.m,S.tab),U=units();sync();const after=r=>{cache.set(k,r);if(id===job){show(r);second(id);}};
+  if(wide())S.tab=0;const id=++job,k=kk(S.m,S.tab),U=units();sync();if(S.ax.length){axis(U);return;}const after=r=>{cache.set(k,r);if(id===job){show(r);second(id);}};
   if(cache.has(k)){show(cache.get(k));second(id);return;}
-  $('res').style.opacity=.45;chunk(S.tab?OPT.evGen(M,U,S.m,autoN(U),S.use):OPT.coverGen(M,U,S.m,autoN(U),S.use),id,after);
+  $('res').style.opacity=.45;chunk(S.tab?OPT.evGen(M,U,S.m,autoN(U),useOf(1)):OPT.coverGen(M,U,S.m,autoN(U),useOf(0)),id,after);
 }
 function tick1(t){const k=t.k,a=t.no,sep=k===5||k===7?'<em>→</em>':'';return a.map(n=>k===2?wak(n):cap(n)).join(sep);}
 const wide=()=>matchMedia('(min-width:1560px)').matches;
 // 広い画面：もう1つの買い方も続けて計算する
-function second(id){if(!wide())return;const k=kk(S.m,1),U=units();if(cache.has(k)){show(cache.get(k),1,'B');return;}$('resB').style.opacity=.45;chunk(OPT.evGen(M,U,S.m,autoN(U),S.use),id,r=>{cache.set(k,r);if(id===job)show(r,1,'B');});}
+function second(id){if(!wide())return;const k=kk(S.m,1),U=units();if(cache.has(k)){show(cache.get(k),1,'B');return;}$('resB').style.opacity=.45;chunk(OPT.evGen(M,U,S.m,autoN(U),useOf(1)),id,r=>{cache.set(k,r);if(id===job)show(r,1,'B');});}
 let PLAN=null;
+const tickets=(r,x)=>'<ul class="tk">'+r.L.map(t=>`<li><b>${OPT.KIND[t.k]}</b><span class="nos">${tick1(t)}</span><span class="n y">${yenf(t.u*100)}<small>円</small></span><span class="d">${t.lo===t.hi?t.lo.toFixed(1):t.lo.toFixed(1)+'〜'+t.hi.toFixed(1)}倍　払戻${t.lo===t.hi?yenf(t.u*100*t.lo):yenf(t.u*100*t.lo)+'〜'+yenf(t.u*100*t.hi)}円　的中${pct(t.p,t.p<.1?1:0)}%</span></li>`).join('')+`</ul><div class="act"><button id="cp${x}">買い目をコピー</button><output id="cpo${x}"></output></div>`;
+function copyBtn(r,x){const B=S.yen-S.yen%100;$('cp'+x).onclick=async()=>{const s=`有馬記念 中山11R 合計${yenf(B)}円\n`+r.L.map(t=>`${OPT.KIND[t.k]} ${t.no.join(t.k===5||t.k===7?'→':'-')} ${yenf(t.u*100)}円`).join('\n');try{await navigator.clipboard.writeText(s);$('cpo'+x).textContent='コピーしました';}catch(e){$('cpo'+x).textContent='コピーできませんでした';}};}
+const memo=(L,ev)=>[L.some(t=>t.lo!==t.hi)?'ワイド・複勝は下限オッズで計算':'',ev>1?'発売途中のオッズのため、締切までに下がります':''].filter(Boolean).join('　');
 function show(r,tab=S.tab,x=''){if(!x){PLAN=r&&r.L.length?r:null;film.pay();}const res=$('res'+x);
   res.style.opacity=1;if(!r||!r.L.length){res.innerHTML='<p>該当なし</p>';$('note'+x).textContent='';return;}
   const B=S.yen-S.yen%100;
-  res.innerHTML=`<div class="kpi"><div><span class="n">${pct(r.p)}<small>%</small></span>的中率</div><div><span class="n">${yenf(r.min*B)}<small>円</small></span>最低払戻</div><div><span class="n">${Math.round(100*r.ev)}<small>%</small></span>期待回収率</div></div><ul class="tk">`+r.L.map(t=>`<li><b>${OPT.KIND[t.k]}</b><span class="nos">${tick1(t)}</span><span class="n y">${yenf(t.u*100)}<small>円</small></span><span class="d">${t.lo===t.hi?t.lo.toFixed(1):t.lo.toFixed(1)+'〜'+t.hi.toFixed(1)}倍　払戻${t.lo===t.hi?yenf(t.u*100*t.lo):yenf(t.u*100*t.lo)+'〜'+yenf(t.u*100*t.hi)}円　的中${pct(t.p,t.p<.1?1:0)}%</span></li>`).join('')+`</ul><div class="act"><button id="cp${x}">買い目をコピー</button><output id="cpo${x}"></output></div>`;
-  $('cp'+x).onclick=async()=>{const s=`有馬記念 中山11R 合計${yenf(B)}円\n`+r.L.map(t=>`${OPT.KIND[t.k]} ${t.no.join(t.k===5||t.k===7?'→':'-')} ${yenf(t.u*100)}円`).join('\n');try{await navigator.clipboard.writeText(s);$('cpo'+x).textContent='コピーしました';}catch(e){$('cpo'+x).textContent='コピーできませんでした';}};
-  $('note'+x).textContent=[r.L.some(t=>t.lo!==t.hi)?'ワイド・複勝は下限オッズで計算':'',r.ev>1?'発売途中のオッズのため、締切までに下がります':''].filter(Boolean).join('　');
+  res.innerHTML=`<div class="kpi"><div><span class="n">${pct(r.p)}<small>%</small></span>的中率</div><div><span class="n">${yenf(r.min*B)}<small>円</small></span>最低払戻</div><div><span class="n">${Math.round(100*r.ev)}<small>%</small></span>期待回収率</div></div>`+tickets(r,x);copyBtn(r,x);$('note'+x).textContent=memo(r.L,r.ev);
 }
+// ---- 軸の馬を選んだとき：買い方をならべて比べる ----
+let AX=null,AI=-1;
+function axis(U){const key=[S.ax,S.pt,U,S.max,useOf(0).join('')].join('|');if(!AX||AX.key!==key){AX=OPT.styles(M,U,S.ax,useOf(0),S.max,S.pt);AX.key=key;AI=AX.best;}axisDraw();}
+function axisDraw(){
+  const a=S.ax.map(i=>i+1).join('・'),B=S.yen-S.yen%100,o=AX.L[AI],W=wide(),form=o=>{const p=o.pt.join('・'),k=o.k;return k<2?a:o.f==='2頭'?a.replace('・',' − '):o.f==='BOX'?a:k===7&&S.ax.length>1?`${a} → ${a} → ${p}`:k===5||k===7?`${a} → ${p}`:`${a} − ${p}`;};
+  const tag=i=>[i===AX.best?'<i class="tg on">おすすめ</i>':'',i===AX.hit?'<i class="tg">的中率1位</i>':'',i===AX.ev?'<i class="tg">回収率1位</i>':'',i===AX.big&&i!==AX.ev?'<i class="tg">高配当</i>':'',AX.L[i].r.min<1?'<i class="tg">予算割れあり</i>':''].join('');
+  $('res').style.opacity=1;PLAN=o?o.r:null;film.pay();
+  $('res').innerHTML=!AX.L.some(q=>q.r)?'<p>該当なし</p>':`<table class="wy"><thead><tr><th>買い方</th><th>的中率</th><th>払戻</th><th>回収率</th></tr></thead><tbody>`+AX.L.map((q,i)=>q.r?`<tr data-i="${i}" class="${i===AI?'on':''}"><td><button aria-pressed="${i===AI}"><b>${OPT.KIND[q.k]}</b> ${q.f}</button><small>${form(q)}<span>${q.r.L.length}点</span></small>${tag(i)}</td><td class="n">${pct(q.r.p,q.r.p<.1?1:0)}<small>%</small></td><td class="n">${yenf(q.r.min*B)}${q.r.max*B-q.r.min*B>=100?`<small>〜${yenf(q.r.max*B)}円</small>`:'<i>円</i>'}</td><td class="n">${Math.round(100*q.r.ev)}<small>%</small></td></tr>`:`<tr class="no"><td><b>${OPT.KIND[q.k]}</b> ${q.f}<small>${a}<span>${q.need}点</span></small></td><td colspan="3">${yenf(q.need*100)}円から</td></tr>`).join('')+'</tbody></table>'+(o&&!W?`<h3 class="wh3">${OPT.KIND[o.k]} ${o.f}</h3>`+tickets(o.r,''):'');
+  if(o&&o.r){const x=W?'B':'';if(W){$('resB').style.opacity=1;$('resB').innerHTML=tickets(o.r,'B');$('tbB').textContent=`${OPT.KIND[o.k]} ${o.f}`;$('noteB').textContent=memo(o.r.L,o.r.ev);}copyBtn(o.r,x);}
+  $('note').textContent=['おすすめは、的中率と回収率のつり合いで選択',W||!o?'':memo(o.r.L,o.r.ev)].filter(Boolean).join('　');
+}
+function setAx(i){S.ax=S.ax.includes(i)?S.ax.filter(x=>x!==i):S.ax.length<6?[...S.ax,i].sort((a,b)=>a-b):S.ax;S.pt=S.ax.length?S.pt.filter(x=>!S.ax.includes(x)):[];AX=null;solve();}
+function setPt(i){if(S.ax.includes(i))return;S.pt=S.pt.includes(i)?S.pt.filter(x=>x!==i):[...S.pt,i].sort((a,b)=>a-b);AX=null;solve();}
 const dt=()=>{const m=/(\d+)-(\d+)-(\d+) (\d+):(\d+)/.exec(D.at);return m?`${+m[2]}月${+m[3]}日 ${+m[4]}時${m[5]}分`:'';};
 function sync(){
   const press=(id,f)=>document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',!!f(i)));
-  press('yq',i=>YQ[i]===S.yen);press('kq',i=>S.use[i]);press('nq',i=>NQ[i][0]===S.max);$('ta').setAttribute('aria-selected',!S.tab);$('tb').setAttribute('aria-selected',!!S.tab);save();
+  press('yq',i=>YQ[i]===S.yen);press('kq',i=>useOf(S.tab)[i]);press('ax',i=>S.ax.includes(i));press('pt',i=>S.pt.includes(i));{const A=S.ax.length>0;$('ptw').hidden=!A;$('ptn').textContent=S.pt.length?S.pt.map(i=>H[i][0]).join('・'):'自動';$('ptc').hidden=!S.pt.length;[...$('pt').children].forEach((b,i)=>b.disabled=S.ax.includes(i));$('axc').hidden=!A;$('axn').textContent=A?S.ax.map(i=>H[i][0]).join('・'):'馬番を押すと軸になる';$('tabs').hidden=A;$('axt').hidden=!A;$('axt').textContent=`軸 ${S.ax.map(i=>i+1).join('・')}`;if(!A)$('tbB').textContent='回収率重視';const q=$('axb');if(q)q.textContent=S.ax.includes(S.horse)?'軸から外す':'軸にする';}press('nq',i=>NQ[i][0]===S.max);$('ta').setAttribute('aria-selected',!S.tab);$('tb').setAttribute('aria-selected',!!S.tab);save();
 }
 function buyInit(){
   $('yq').innerHTML=YQ.map(v=>`<button>${yenf(v)}円</button>`).join('');$('kq').innerHTML=OPT.KIND.map(v=>`<button>${v}</button>`).join('');$('nq').innerHTML=NQ.map(([,l])=>`<button>${l}</button>`).join('');
   const on=(id,f)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;f([...$(id).children].indexOf(b));solve();});
-  on('yq',i=>{S.yen=YQ[i];$('yen').value=yenf(S.yen);});on('nq',i=>S.max=NQ[i][0]);on('kq',i=>{S.use[i]=S.use[i]?0:1;if(!S.use.some(Boolean))S.use[i]=1;});
+  on('yq',i=>{S.yen=YQ[i];$('yen').value=yenf(S.yen);});on('nq',i=>S.max=NQ[i][0]);on('kq',i=>{const u=useOf(S.tab).slice();u[i]=u[i]?0:1;if(!u.some(Boolean))u[i]=1;S.use=u;S.tc=1;});
+  $('ax').innerHTML=H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');$('ax').onclick=e=>{const k=[...$('ax').children].indexOf(e.target.closest('button'));if(k>=0)setAx(k);};$('axc').onclick=()=>{S.ax=[];S.pt=[];AX=null;solve();};$('pt').innerHTML=$('ax').innerHTML;$('pt').onclick=e=>{const k=[...$('pt').children].indexOf(e.target.closest('button'));if(k>=0)setPt(k);};$('ptc').onclick=()=>{S.pt=[];AX=null;solve();};
+  $('res').addEventListener('click',e=>{const r=e.target.closest('.wy tr[data-i]');if(r){AI=+r.dataset.i;axisDraw();}});
   let ww=wide();addEventListener('resize',()=>{if(wide()!==ww){ww=wide();solve();}});
   $('ta').onclick=()=>{S.tab=0;solve();};$('tb').onclick=()=>{S.tab=1;solve();};let tm;$('yen').oninput=()=>{const v=parseInt($('yen').value.normalize('NFKC').replace(/[^\d]/g,''),10);if(v>=100){S.yen=Math.min(v,1000000);clearTimeout(tm);tm=setTimeout(solve,350);}};$('yen').onblur=()=>{$('yen').value=yenf(S.yen);};
 }
@@ -251,8 +269,8 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${C.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(Math.min(50,c[i+1])).toFixed(1)).join('')}" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${W<520?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg','a/poster1.jpg','a/poster2.jpg'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
-function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
+function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12270119','a/poster1.jpg?v=12270119','a/poster2.jpg?v=12270119'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();AX=null;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('arima26',JSON.stringify(s));}catch(e){}};
 function boot(d){let s=d&&d.yen?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('arima26'));}catch(e){}if(s&&s.yen>=100&&Array.isArray(s.use)&&s.use.length===8)for(const k in S)if(s[k]!==undefined)S[k]=s[k];S.m=1;$('yen').value=yenf(S.yen);

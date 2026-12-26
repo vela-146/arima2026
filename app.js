@@ -158,7 +158,7 @@ const film=(()=>{
   return {init,pay,run,tool,going,sky,isOn:()=>!!(L&&L.isOn()),repaint:()=>L&&L.repaint(),_:()=>({L,g,CC,see,dur,seed})};
 })();
 // ---- 買い方 ----
-const S={yen:3000,m:1,wx:0,go:-1,gd:-1,tab:0,use:[1,1,1,1,1,1,1,1],max:0,horse:0},YQ=[1000,3000,5000,10000,30000],NQ=[[0,'自動'],[3,'3点まで'],[5,'5点まで'],[10,'10点まで'],[20,'20点まで']];
+const S={yen:3000,m:1,wx:0,wd:-1,go:-1,gd:-1,tab:0,use:[1,1,1,1,1,1,1,1],max:0,horse:0},YQ=[1000,3000,5000,10000,30000],NQ=[[0,'自動'],[3,'3点まで'],[5,'5点まで'],[10,'10点まで'],[20,'20点まで']];
 const autoN=u=>S.max||(u<=10?5:u<=50?8:12);
 let job=0;const cache=new Map();
 const units=()=>Math.max(1,Math.floor(S.yen/100));
@@ -251,11 +251,11 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${C.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(Math.min(50,c[i+1])).toFixed(1)).join('')}" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${W<520?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg','a/poster1.jpg','a/poster2.jpg'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('arima26',JSON.stringify(s));}catch(e){}};
 function boot(d){let s=d&&d.yen?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('arima26'));}catch(e){}if(s&&s.yen>=100&&Array.isArray(s.use)&&s.use.length===8)for(const k in S)if(s[k]!==undefined)S[k]=s[k];S.m=1;$('yen').value=yenf(S.yen);
-  Promise.all(['data.json','static.json','horses.json','flow.json'].map(u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}))).then(([a,b,c,f])=>{D=a;ST=b;HX=c;FL=f;$('wf').innerHTML='<button>全体</button>'+H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');$('wf').onclick=e=>{const k=[...$('wf').children].indexOf(e.target.closest('button'));if(k>=0&&k-1!==FW){FW=k-1;flow();}};const g0=S.go>=0&&S.go<3&&S.gd===D.go?S.go:D.go;S.gd=D.go;setGo(g0,true);$('gs').onclick=e=>{const k=[...$('gs').children].indexOf(e.target.closest('button'));if(k>=0&&k!==D.go)setGo(k);};setWx(S.wx>0&&S.wx<3?S.wx:0,true);$('ws').onclick=e=>{const k=[...$('ws').children].indexOf(e.target.closest('button'));if(k>=0&&k!==S.wx)setWx(k);};$('odt').textContent=`オッズ ${dt()}`;result16();film.init();buyInit();horses();flow();conv();solve();}).catch(e=>{$('res').innerHTML='<p>数字を読み込めなかった。ページを開き直すと直ることがある。</p>';console.error(e);});}
+  Promise.all(['data.json','static.json','horses.json','flow.json'].map(u=>fetch(u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}))).then(([a,b,c,f])=>{D=a;ST=b;HX=c;FL=f;$('wf').innerHTML='<button>全体</button>'+H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');$('wf').onclick=e=>{const k=[...$('wf').children].indexOf(e.target.closest('button'));if(k>=0&&k-1!==FW){FW=k-1;flow();}};const g0=S.go>=0&&S.go<3&&S.gd===D.go?S.go:D.go;S.gd=D.go;setGo(g0,true);$('gs').onclick=e=>{const k=[...$('gs').children].indexOf(e.target.closest('button'));if(k>=0&&k!==D.go)setGo(k);};{const w=D.wx||0,k=S.wx>=0&&S.wx<3&&S.wd===w?S.wx:w;S.wd=w;setWx(k,true);}$('ws').onclick=e=>{const k=[...$('ws').children].indexOf(e.target.closest('button'));if(k>=0&&k!==S.wx)setWx(k);};$('odt').textContent=`オッズ ${dt()}`;result16();film.init();buyInit();horses();flow();conv();solve();}).catch(e=>{$('res').innerHTML='<p>数字を読み込めなかった。ページを開き直すと直ることがある。</p>';console.error(e);});}
 boot({});
 }

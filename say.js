@@ -1,7 +1,7 @@
 'use strict';
 // 実況：台本は持たない。レースの動きだけを見て、その時に言うことを決める。人の反応の遅れ（0.35〜0.5秒）ぶん前までの動きしか見ない
 const SAY=(()=>{
-const DT=.1,T0=-4,CUT=[-4,5.2,13.6,24.8,31,37.2,46.8,53.6,58.4,66.4,71.5,76.2,83.4,101.8,109.4,115.4,126.4,131.6,150.6,154.6,166.4],clip=(v,a,b)=>v<a?a:v>b?b:v;
+const R0=81.3,R1=102.5,DT=.1,T0=-4,CUT=[-4,5.2,13.6,24.8,31,37.2,46.8,53.6,58.4,66.4,71.5,76.2,83.4,101.8,109.4,115.4,126.4,131.6,150.6,154.6,166.4],clip=(v,a,b)=>v<a?a:v>b?b:v;
 let F=null,DUR=null;   // F: 言い方の一覧（文と、かなの数）  DUR: 録った声の長さ
 const rng=s=>{let a=s>>>0;return ()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};};
 const argmin=a=>{let b=0;a.forEach((v,i)=>{if(v<a[b])b=i;});return b;},order=(a,s=1)=>[...a.keys()].sort((i,j)=>s*(a[i]-a[j])||i-j);
@@ -37,7 +37,7 @@ function make(g,o={}){
  const tid=(ph,i,k)=>{const L=[];if(!told.has(ph+i)&&!(ph==='b'&&REAR[i]&&rank[k][i]<REAR[i]))L.push(ph+i);if(!told.has('d'+i)&&ok('x_d'+i)&&!(i===7&&rank[k][i]>3))L.push('d'+i);return L.length?L[Math.floor(r()*L.length)]:null;};
  const nt=i=>['a','b','d'].filter(p=>told.has(p+i)).length,tale=i=>{const n=nt(i);if(n>1)return 0;const w=POP[i]>=.7?.6:POP[i]>=.4?.42:.24;return i===WN?(n?.6:.95):w*(n?.45:1);};
  // 話しているあいだに、はずせない場面（スタンド前、ゴール板、1000m）が来てしまうなら話さない
- const free=(T,d,said)=>{for(const [key,t0,tol] of [['x_stand',30.9,.5],['x_goal1',cross(788),1.6],['lap',cross(1000),.7]]){if(said.has(key))continue;if(T<t0?T+d>t0+tol:T<t0+4)return false;}return true;};
+ const free=(T,d,said)=>{for(const [key,t0,tol] of [['x_stand',30.9,.5],['x_goal1',cross(788),1.6],['lap',cross(1000),.7],['roll',R0,.4]]){if(said.has(key))continue;if(T<t0?T+d>t0+tol:T<t0+4)return false;}return true;};
  // ---- 1〜3着争い：直線 ----
  function straight(T,T1){const said=new Set();let LEAD=null,npass=0,lg=.42,uc=0,ut=-99;const S2=r()<.5,U=(i,p)=>!said.has('u'+i)&&uc<2&&T-ut>4.2&&r()<(i===WN?.85:p);
   while(T<T1){const k=at(T-lg),g0=SG[k],o_=order(g0),C=[];let a=o_[0];{const z=order(gap[at(T+.35)])[0];if(z!==a&&(2500-Lm[k]<170||gap[at(T+.35)][a]>.3)){a=z;o_.splice(o_.indexOf(z),1);o_.unshift(z);}}if(LEAD===null)LEAD=a;
@@ -125,17 +125,25 @@ function make(g,o={}){
   const n=Math.round(mg),A=[['g_2',o_[1]],['g_3',o_[2]]],E=[mg<.2?'x_f2':POP[w]>=.8?'x_f3':POP[w]<=.3?'x_f1':'x_e2','x_e1','x_e3'].filter(ok).map(q=>[[q]]),Z=r()<.4?[...E,A,[A[0]]]:mg>=2.6?[[['x_w'+clip(n,3,5)]],A,[A[0]]]:[A,[A[0]],[['x_e3']]];
   for(const ph of Z)if(fits(T,ph)){T=say(T,ph,'g','win')+.45;break;}
   for(const ph of (w===0?[[['x_cd']]]:[]).concat(E))if(fits(T,ph)&&!out[out.length-1].p.some(q=>q[1]===ph[0][0])){say(T,ph,'g','end');break;}}
+ // ---- 向こう正面：先頭から最後方まで、16頭ぜんぶを順に呼ぶ。カメラが先頭から後ろへ動くのに合わせ、3コーナーまでに言い切る ----
+ function roll(T){const D=[];let row=[],t=T,nm=0,pf='';
+  while(D.length<16){const k=at(t-.2),i=order(gap[k]).find(q=>!D.includes(q)),n=16-D.length,p=D[D.length-1],tgt=(R1-t)/n-.12,dg=p===undefined?0:gap[k][i]-gap[k][p],dy=p===undefined?0:y[k][i]-y[k][p];
+   const L=n===16?['c_lead2','c_lead1']:n===15?['c_sec']:n===14?['c_thr','c_nx2']:n===1?['c_last1','c_last2']:dg>1.15?['c_far1','c_far2','c_nx1']:dg<.85&&dy>1?['c_out2','c_out1']:dg<.85&&dy<-1?['c_inn1','c_inn2']:['c_nx2','c_nx3','c_nx1'];
+   if(n<14&&n>1&&nm<1&&dg<1)L.push('c_nm');let f=L[0],b=1e9;for(const q of L){const c=Math.abs(dur(q,i,8.9)-tgt)+(q===pf?.3:0)+(q==='c_nm'?.12:0)+.16*r();if(c<b){b=c;f=q;}}
+   const d=dur(f,i,8.9);nm=f==='c_nm'?nm+1:0;pf=f;row.push([f,i,.09]);D.push(i);last['h'+i]=t;if(n===16)last.lead=t;t+=d+.09;
+   if(row.length===(n===16||n>13?2:3)||n===1||n===2&&row.length===2){T=say(T,row,'c','line')+.15;t=T;row=[];}}
+  return T;}
  // ---- 隊列が決まってから3コーナーまで ----
  function mid(T,T1){const said=new Set(),NT_={l1:0,home:0,back:0,l2:0};let fc=0,qc=0,qt=-99;let LEAD=argmin(gap[at(T-.4)]);const ln={on:true,done:order(gap[at(T-.4)]).slice(0,2),n:1};
   const link=(p,i,k)=>{if(p===undefined)return rank[k][i]===1?pick('lead',i):pick('Lnxt',i);const dg=gap[k][i]-gap[k][p],dy=y[k][i]-y[k][p];if(rank[k][i]===16)return pick('Llast',i);if(rank[k][i]===2)return ['c_sec',i];if(rank[k][i]===3&&r()<.75)return ['c_thr',i];return pick(dg>1.15?'Lfar':dg<.85&&dy>1?'Lout':dg<.85&&dy<-1?'Linn':'Lnxt',i);};
-  while(T<T1){const k=at(T-.45),o_=order(gap[k]),a=o_[0],C=[],rest=2500-Lm[at(T-.05)],cs=cut0(T);
+  while(T<T1){if(T>=R0-.3&&T<90&&!said.has('roll')){said.add('roll');T=roll(Math.max(T,R0-.2));continue;}
+   const k=at(T-.45),o_=order(gap[k]),a=o_[0],C=[],rest=2500-Lm[at(T-.05)],cs=cut0(T);
    if(a!==LEAD&&gap[k][LEAD]>.12)C.push([10,'pass',a]);
    if(gap[k][o_[1]]<.2&&close(o_[1],k,2.5)>.03&&!said.has('side')&&T>20)C.push([7,'side',o_[1]]);
    for(const [key,m0,m1,w] of [['x_stand',2080,1810,6.5],['x_goal1',1712,1640,6],['x_c1',1560,1500,4.2],['x_back',1300,1215,6]])if(rest>m1&&rest<=m0&&!said.has(key)&&(key!=='x_stand'||T>30.9)&&(key!=='x_back'||T>74.2))C.push([w,key,a]);
    if(rest<=1500&&rest>1440&&!said.has('lap'))C.push([8.5,'lap',a]);
    if(said.has('lap')&&!said.has('pace')&&rest>1330)C.push([5,'pace',a]);
    if(said.has('pace')&&!said.has('len')&&rest>1200)C.push([3.9,'len',o_[15]]);
-   if(!ln.on&&cs===83.4&&ln.n===1&&T<87){ln.on=true;ln.done=[];ln.n=2;}
    if(ln.on){let z=o_.filter(i=>!ln.done.includes(i));if((ln.n===2||cs===13.6)&&ln.done.length)z=z.filter(i=>gap[k][i]>=gap[k][ln.done[ln.done.length-1]]-.05);
     if(!z.length||(T>30.2&&ln.n===1))ln.on=false;else if(ln.n===1&&cs!==13.6)C.push([vis(k,z[0])||T>14?5.2:1,'line',z[0]]);else{const v=z.filter(j=>vis(at(T+.3),j,.1,.95));if(v.length)C.push([5.4,'line',v[0]]);}}
    for(let i=0;i<16;i++){const n=ago('f'+i,T);if(POP[i]>=.7&&i!==a&&n>17&&fc<3&&!ln.on&&vis(k,i)&&gap[k][i]<9.5)C.push([2.9*POP[i]+Math.min(1.2,(Math.min(n,60)-17)*.05),'fav',i]);}
@@ -150,6 +158,7 @@ function make(g,o={}){
    if(rest<1795&&rest>1735&&!said.has('x_hill'))C.push([4.6,'x_hill',a]);if(rest<1215&&rest>1150&&!said.has('x_slope'))C.push([3.7,'x_slope',a]);
    if(T>47&&!ln.on&&!said.has('rear')&&rest<1480)C.push([3.3,'rear',o_[15]]);
    const q=ago('lead',T);C.push([q<50?Math.min(4,.34*q):5.6,'lead',a]);
+   if(T>72&&T<90&&!said.has('roll')){for(let j=C.length;j--;)if(T+({tale:0,wait:3.1,q3:3.1,len:3.2,fav:2.6,rear:2.4}[C[j][1]]??2.1)>R0+.4)C.splice(j,1);if(!C.length){T+=.2;continue;}}
    let [u,kd,i,xi]=C.map(z=>[z[0]+r()*.3,z]).reduce((p,z)=>z[0]>p[0]?z:p)[1];if(u<2.3){T+=.3;continue;}let ph=[],pz=[.24,.36];
    if(kd==='pass'){ph=[['c_now',i]];LEAD=i;last.lead=T;}
    else if(kd==='tale'){ph=[['x_'+xi]];told.add(xi);NT_[zn]++;last.tale=last['f'+i]=T;pz=[.4,.4];}

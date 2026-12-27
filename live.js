@@ -68,7 +68,10 @@ function make(o){
   async function plate(i){const c=CU[i],b=await file(c.n);let D=null;if(useDec()){try{D=new Dec(b);const s=await VideoDecoder.isConfigSupported({codec:D.m.codec,description:D.m.desc,codedWidth:D.m.w,codedHeight:D.m.h});if(!s.supported)D=null;}catch(e){D=null;}}if(!D)D=new Vid(b,o.host);st.codec=D instanceof Dec?'d':'v';return {i,c,D};}
   const drop=p=>{if(p)p.D.close();};
   // 馬のデータ（いちばん重い）は、描き終わった映像を流しているあいだに読み込む。GPUを使えない端末は、はじめから軽い絵にする
-  const horses=step=>hp||(hp=(async()=>{const r=RT.make(o.cv,{});await r.load(o.base,step);r.sky(wx);{const g=r.gl,q=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(q?q.UNMASKED_RENDERER_WEBGL:g.RENDERER));if(/basic render|swiftshader|llvmpipe|softpipe|software/i.test(n)){st.soft=true;st.lv=0;r.Q.sh=0;}}o.cv.addEventListener('webglcontextlost',e=>{e.preventDefault();err('画面の描き直しが必要になりました');});R=r;return r;})().catch(e=>{hp=null;throw e;}));
+  const horses=step=>{if(hp)return hp;const c=o.cv,me=hp=(async()=>{const r=RT.make(c,{});c.addEventListener('webglcontextlost',e=>{e.preventDefault();if(o.cv===c)lost();});await r.load(o.base,step);if(o.cv!==c)return horses(step);r.sky(wx);{const g=r.gl,q=g.getExtension('WEBGL_debug_renderer_info'),n=String(g.getParameter(q?q.UNMASKED_RENDERER_WEBGL:g.RENDERER));if(/basic render|swiftshader|llvmpipe|softpipe|software/i.test(n)){st.soft=true;st.lv=0;r.Q.sh=0;}}R=r;return r;})().catch(e=>{if(o.cv!==c)return horses(step);if(hp===me)hp=null;throw e;});return me;};
+  // 描く部品が切れたとき（別のアプリから戻ったときなど）は、描く場所ごと作り直して、いまの時刻から続ける
+  let ln=0;function lost(){const c=o.cv,n=c.cloneNode(false),had=cur||on;c.replaceWith(n);o.cv=n;hp=R=null;busy=null;chk=0;lastF=-1;hist=[];tok++;drop(cur);drop(nxt);cur=nxt=null;wait=true;S&&S.stop();if(++ln>5){err('描き直しが続いた');return;}
+    const re=()=>{if(document.hidden){document.addEventListener('visibilitychange',re,{once:true});return;}if(had&&!cur)go(clock).catch(err);};setTimeout(re,250);}
   // 時計は音に合わせる。音が出せないときは時計だけで進める
   function now(){if(!on||wait)return clock;const p=performance.now();let t=base+(p-bp)/1000;const a=S&&S.time();if(a!==null&&a!==undefined){const d=a-t;if(Math.abs(d)>.12){base=a;bp=p;t=a;}else base+=d*.03;}return t;}
   const setClock=t=>{clock=t;base=t;bp=performance.now();};
@@ -103,10 +106,12 @@ function make(o){
   function stop(){on=false;cancelAnimationFrame(raf);S&&S.stop();if(cur&&cur.D.hold)cur.D.hold();say('stop');}
   const setRace=g=>{race=new RT.Race(g.S,g.Y,g.n,g.t0,g.dt,{push:g.push,whip:g.whip,out:g.out});};
   // 1頭ずつ見る所が同じ道具で描いたあと、止めていた場面を描き直す
-  const repaint=()=>{if(!on&&cur&&!cur.c.f&&R&&race&&lastF>=0)R.draw(race,R.cam(cur.c.n),lastF/2,null);};
+  const repaint=()=>{if(!on&&cur&&!cur.c.f&&R&&race&&lastF>=0){R.draw(race,R.cam(cur.c.n),lastF/2,null);show(false);return true;}};
+  // 描いているあいだは、止めていた場面を写しておく（同じ場所に1頭の絵が出ないように）
+  const keep=()=>{if(g2&&repaint())try{g2.drawImage(o.cv,0,0,o.cf.width,o.cf.height);show(true);}catch(e){}};
   // 天候を変える：背景の動画を読み直して、いまの時刻から続ける
   async function sky(k){k=+k||0;if(k===wx)return;const same=(k>0)===(wx>0);wx=k;if(R)R.sky(k);if(same){if(cur&&!cur.c.f&&R)await go(clock).catch(err);return;}tok++;files.clear();drop(nxt);nxt=null;const was=cur;cur=null;drop(was);if(was||on)await go(clock).catch(err);}
-  return {sky,get wx(){return wx;},get cur(){return cur;},repaint,horses,file,setRace,play,stop,go:t=>go(t).catch(err),isOn:()=>on,time:()=>clock,T0,T1,st,CU,get R(){return R;}};
+  return {sky,get wx(){return wx;},get cur(){return cur;},repaint,keep,horses,file,setRace,play,stop,go:t=>go(t).catch(err),isOn:()=>on,time:()=>clock,T0,T1,st,CU,get R(){return R;}};
 }
 return {make,demux,Dec,Vid};
 })();

@@ -77,17 +77,62 @@ function* evGen(M,U,m,max,use,pmin=PMIN[m]||.1,safe=.97,tp=.05){
 }
 // ---- 軸の馬を決めたときの、買い方くらべ ----
 // A=軸の馬（0から）, U=100円の数, use=使う券種, max=点数の上限。どの券が当たっても戻りがそろうように金額を分ける
-function spread(M,ids,U){const {T}=M,n=ids.length;if(!n||n>U)return null;const w=ids.map(q=>1/T[q].lo),z=w.reduce((a,b)=>a+b,0);let left=U;const L=ids.map((q,i)=>{const u=Math.max(1,Math.floor(U*w[i]/z));left-=u;return [q,u];});
+const spread=(M,ids,U)=>{const L=alloc(M,ids,U);return L?stat(M,L,U):null;};
+function alloc(M,ids,U){const {T}=M,n=ids.length;if(!n||n>U)return null;const w=ids.map(q=>1/T[q].lo),z=w.reduce((a,b)=>a+b,0);let left=U;const L=ids.map((q,i)=>{const u=Math.max(1,Math.floor(U*w[i]/z));left-=u;return [q,u];});
   while(left<0){let b=-1,v=-1;L.forEach((x,i)=>{const y=(x[1]-1)*T[x[0]].lo;if(x[1]>1&&y>v){v=y;b=i;}});if(b<0)return null;L[b][1]--;left++;}
   while(left>0){let b=0,v=1e18;L.forEach((x,i)=>{const y=x[1]*T[x[0]].lo;if(y<v){v=y;b=i;}});L[b][1]++;left--;}
-  return stat(M,L,U);}
+  return L;}
+// 組み方の良さ：戻りの見込みと当たりやすさのつり合い。点数が多いほど、当たっても2倍に届かないほど下げる
+const score=(evc,p,min,n)=>Math.log(evc)+.36*Math.log(p)-.012*n-(min<2?2-min:0)-(min<1?1:0);
+// 並べた買い方の中の、おすすめ・的中率1位・回収率1位・高配当
+function pick(M,U,out){
+  const E=o=>o.r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,top=(f,g)=>{let b=-1,bv=-1e9;out.forEach((o,i)=>{if(!o.r||o.r.min<1||!g(o))return;const v=f(o);if(v>bv){bv=v;b=i;}});return b;};
+  // おすすめ：2頭以上を当てる券のうち、当たりやすさと戻りの見込みのつり合いがいちばんいいもの（的中率10%以上。なければ全部から）
+  const bal=o=>Math.log(E(o))+.22*Math.log(o.r.p);let best=top(bal,o=>o.k>1&&o.r.p>=.1);if(best<0)best=top(bal,o=>o.k>1);if(best<0)best=top(bal,()=>true);
+  return {L:out,best,hit:top(o=>o.r.p,()=>true),ev:top(E,()=>true),big:top(o=>o.r.min,o=>o.r.p>=.01)};
+}
+// ---- 軸を決めていないとき：券種ごとに、いちばんいい組み方を1つずつ ----
+// 流し・フォーメーション・BOXをひととおり試す
+function* kinds(M,U,use,max){
+  const {T,P,O}=M,N=M.d.win.length,lim=Math.min(U,max||30),id=new Map(),out=[];T.forEach((t,q)=>{if(t.p>0)id.set(t.k+':'+t.no.join(),q);});
+  const raw=(k,no)=>id.get(k+':'+no.join()),get=(k,no)=>{const q=raw(k,no);return q===undefined?-1:worse(T,T[q],use)?T[q].tw:q;},pp=(k,no)=>{const q=raw(k,no);return q===undefined?0:T[q].p;};
+  const up=(...a)=>a.sort((x,y)=>x-y),W=[0,1,2].map(()=>new Float64Array(N+1));O.forEach((o,i)=>{for(let j=0;j<3;j++)for(let z=j;z<3;z++)W[z][o[j]+1]+=P[i];});
+  const all=n=>Array.from({length:n},(_,i)=>i+1),by=(l,f)=>l.map(x=>[x,f(x)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const sub=(R,n,m)=>{const r=[],go=(i,c)=>{if(c.length)r.push(c);if(c.length<m)for(let j=i;j<Math.min(n,R.length);j++)go(j+1,[...c,R[j]]);};go(0,[]);return r;};
+  const nf=8,same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x)),J=a=>a.slice().sort((x,y)=>x-y).join('・');
+  for(let k=0;k<8;k++){if(!use[k])continue;let best=null,step=0;const seen=new Set();
+    const F=(ids,f,form)=>{ids=[...new Set(ids)].filter(q=>q>=0);if(!ids.length||ids.length>lim)return;const key=ids.slice().sort((a,b)=>a-b).join();if(seen.has(key))return;seen.add(key);const L=alloc(M,ids,U);if(!L)return;let p=0,e=0,mn=1e9,r=null;
+      if(k===1||k===4){r=stat(M,L.map(x=>x.slice()),U);p=r.p;mn=r.min;for(const [q,u] of L)e+=u*T[q].evc;}else for(const [q,u] of L){p+=T[q].p;e+=u*T[q].evc;mn=Math.min(mn,u*T[q].lo/U);}
+      const v=score(e/U,p,mn,ids.length);if(!best||v>best.v)best={v,L,f,form,min:mn};};
+    if(k<2){const R=by(all(N),x=>W[k?2:0][x]);for(const s of sub(R,7,k?2:3))F(s.map(x=>get(k,[x])),'',J(s));}
+    else if(k<5){const n=k===2?nf:N,R=by(all(n),x=>{let z=0;for(let y=1;y<=n;y++)if(k===2||y!==x)z+=pp(k,up(x,y));return z;}),z=k===2?'枠':'';
+      for(const A of sub(R,6,3)){const Q=by(all(n).filter(x=>!A.includes(x)),x=>A.reduce((s,a)=>s+pp(k,up(a,x)),0));
+        const own=[];A.forEach((a,i)=>A.forEach((b,j)=>{if(j>i||(k===2&&j===i&&pp(2,[a,a])>0))own.push(get(k,up(a,b)));}));
+        if(A.length>1)F(own,'BOX',J(A)+z);
+        for(let m=1;m<=Math.min(8,Q.length);m++){const B=Q.slice(0,m),ids=[...own,...A.flatMap(a=>B.map(b=>get(k,up(a,b))))];F(ids,'流し',`${J(A)}${z} − ${J(A.length>1||(k===2&&own.length)?[...A,...B]:B)}${z}`);}}
+      for(let m=4;m<=6;m++){const A=R.slice(0,m),ids=[];A.forEach((a,i)=>A.forEach((b,j)=>{if(j>i||(k===2&&j===i&&pp(2,[a,a])>0))ids.push(get(k,up(a,b)));}));F(ids,'BOX',J(A)+z);}}
+    else if(k===5){const R=by(all(N),x=>W[0][x]);for(const A of sub(R,6,3)){const Q=by(all(N).filter(x=>!A.includes(x)),x=>A.reduce((s,a)=>s+pp(5,[a,x]),0)),own=A.flatMap(a=>A.filter(b=>b!==a).map(b=>get(5,[a,b])));if(A.length>1)F(own,'BOX',J(A));
+        for(let m=1;m<=Math.min(8,Q.length);m++){const B=Q.slice(0,m);F([...own,...A.flatMap(a=>B.map(b=>get(5,[a,b])))],A.length>1?'フォーメーション':'流し',`${J(A)} → ${J(A.length>1?[...A,...B]:B)}`);}}}
+    else if(k===6){const R=by(all(N),x=>W[2][x]),tr=(A,B,C)=>{const s=[];for(const a of A)for(const b of B)for(const c of C)if(a!==b&&b!==c&&a!==c)s.push(get(6,up(a,b,c)));return s;};
+      for(let m=3;m<=6;m++){const A=R.slice(0,m);F(tr(A,A,A),'BOX',J(A));}
+      for(const a of R.slice(0,6)){const Q=by(all(N).filter(x=>x!==a),x=>pp(4,up(a,x)));for(let i=2;i<=5;i++)for(let j=i;j<=9;j++){const B=Q.slice(0,i),C=Q.slice(0,j);F(tr([a],B,C),i===j?'流し':'フォーメーション',i===j?`${a} − ${J(B)}`:`${a} − ${J(B)} − ${J(C)}`);}
+        for(const b of Q.slice(0,5)){const V=by(all(N).filter(x=>x!==a&&x!==b),x=>pp(6,up(a,b,x)));for(let m=1;m<=10;m++)F(tr([a],[b],V.slice(0,m)),'流し',`${Math.min(a,b)} − ${Math.max(a,b)} − ${J(V.slice(0,m))}`);}yield 0;}
+      for(const A of [R.slice(0,2),R.slice(0,3)])for(let i=A.length+1;i<=5;i++)for(let j=i;j<=9;j++){const B=R.slice(0,i),C=R.slice(0,j);F(tr(A,B,C),'フォーメーション',`${J(A)} − ${J(B)} − ${J(C)}`);}}
+    else{const R=by(all(N),x=>W[0][x]),X=new Float64Array(400);O.forEach((o,i)=>{X[o[0]*20+o[1]]+=P[i];X[o[0]*20+o[2]]+=P[i];});const tr=(A,B,C)=>{const s=[];for(const a of A)for(const b of B)if(a!==b)for(const c of C)if(a!==c&&b!==c)s.push(get(7,[a,b,c]));return s;};
+      for(const A of sub(R,6,2)){const Q2=by(all(N).filter(x=>!A.includes(x)),x=>A.reduce((s,a)=>s+pp(5,[a,x]),0)),Q3=by(all(N).filter(x=>!A.includes(x)),x=>A.reduce((s,a)=>s+X[(a-1)*20+x-1],0)),o=A.length>1?A:[];
+        for(let i=A.length>1?0:1;i<=5;i++)for(let j=Math.max(1,i);j<=9;j++){const B=[...o,...Q2.slice(0,i)],C=[...new Set([...o,...Q2.slice(0,i),...Q3.slice(0,j)])],g=tr(A,B,C);if(!g.length)continue;const w=C.filter(x=>B.length>1||x!==B[0]).filter(x=>A.length>2||!same(A,B)||!A.includes(x));F(g,i===j&&A.length===1&&same(B,C)?'流し':'フォーメーション',same(B,C)&&A.length===1?`${J(A)} → ${J(B)}`:`${J(A)} → ${J(B)} → ${J(w)}`);}
+        if(++step%4===0)yield 0;}
+      for(let m=3;m<=4;m++){const A=R.slice(0,m);F(tr(A,A,A),'BOX',J(A));}}
+    if(best)out.push({k,f:best.f,form:best.form,r:stat(M,best.L,U)});yield (k+1)/8;}
+  return pick(M,U,out);
+}
 function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）。空なら自動
   const {T}=M,n=A.length,ax=new Set(A.map(a=>a+1)),I=x=>ax.has(x),out=[],lim=max||Math.min(U,30);
   const D=[]; // [券種, 型の名前, 合う券なら相手の番号の列を返す, 相手をえらぶか]
   const one=n===1,all=t=>t.no.every(I)?[]:null,rest=t=>t.no.filter(x=>!I(x));
   D.push([0,one?'':'それぞれ',t=>I(t.no[0])?[]:null,0]);if(one)D.push([1,'',t=>I(t.no[0])?[]:null,0]);
   // 枠連は、軸の馬の枠で考える（同じ枠のもう1頭でも当たる）
-  const fs=[...new Set(A.map(a=>M.fr[a]))].sort((a,b)=>a-b),FS=new Set(fs),wr=t=>FS.has(t.no[0])||FS.has(t.no[1])?[FS.has(t.no[0])?t.no[1]:t.no[0]]:null,pair=n===2?fs.length===1?[fs[0],fs[0]]:fs:null;
+  const fs=[...new Set(A.map(a=>M.fr[a]))].sort((a,b)=>a-b),FS=new Set(fs),wr=t=>{const [x,y]=t.no,r=[];if(FS.has(x))r.push(y);if(FS.has(y)&&x!==y)r.push(x);return r.length?r:null;},pair=n===2?fs.length===1?[fs[0],fs[0]]:fs:null;
   if(n===2){D.push([4,'2頭',all,0]);const z=fs.length===1&&use[2]&&use[3];if(!z)D.push([3,'2頭',all,0]);D.push([2,pair.join('-'),t=>t.no[0]===pair[0]&&t.no[1]===pair[1]?[]:null,0]);}
   if(n>2){D.push([4,'BOX',all,0]);D.push([3,'BOX',all,0]);}
   D.push([4,'流し',t=>t.no.some(I)?rest(t):null,1]);D.push([2,'流し',wr,1]);D.push([3,'流し',t=>t.no.some(I)?rest(t):null,1]);
@@ -98,17 +143,15 @@ function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）�
   D.push([7,one?'1着固定':'1・2着固定',one?t=>I(t.no[0])?rest(t):null:t=>I(t.no[0])&&I(t.no[1])?rest(t):null,1]);
   for(let [k,f,ok,sel] of D){if(!use[k])continue;const C=[];T.forEach((t,q)=>{if(t.k!==k||!(t.p>0))return;const r=ok(t);if(r)C.push([worse(T,t,use)?t.tw:q,r]);});if(!C.length)continue;if(!sel&&C.length===1&&n===2&&T[C[0][0]].k!==k){k=T[C[0][0]].k;f=k===3?'2頭':T[C[0][0]].no.join('-');}
     if(!sel){const r=C.length<=lim?spread(M,C.map(c=>c[0]),U):null;if(r)out.push({k,f,r,pt:[]});else out.push({k,f,r:null,need:C.length});continue;}
+    const inS=(c,S)=>k===2?c[1].some(x=>S.has(x)):c[1].every(x=>S.has(x)); // 枠連は、どちらかの枠が軸で、もう片方が相手ならよい
     // 相手は、軸と一緒に来る確率の高い順。何頭にするかは、当たりやすさと戻りのつり合いで決める
-    if(Pt&&Pt.length){const S=new Set(k===2?Pt.map(x=>M.fr[x]):Pt.map(x=>x+1)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(!ids.length||!C.some(c=>c[1].length&&c[1].every(x=>S.has(x))))continue;const r=ids.length<=(max||U)?spread(M,ids,U):null;out.push(r?{k,f,r,pt:[...S].sort((a,b)=>a-b)}:{k,f,r:null,need:ids.length});continue;}
+    if(Pt&&Pt.length){const S=new Set(k===2?Pt.map(x=>M.fr[x]):Pt.map(x=>x+1)),ids=C.filter(c=>inS(c,S)).map(c=>c[0]);if(!ids.length||!C.some(c=>c[1].length&&inS(c,S)))continue;const r=ids.length<=(max||U)?spread(M,ids,U):null;out.push(r?{k,f,r,pt:[...S].sort((a,b)=>a-b)}:{k,f,r:null,need:ids.length});continue;}
     const w={};for(const [q,r] of C)for(const x of r)w[x]=(w[x]||0)+T[q].p;const R=Object.keys(w).map(Number).sort((a,b)=>w[b]-w[a]);let best=null;
-    for(let m=k>5&&one?2:1;m<=Math.min(8,R.length);m++){const S=new Set(R.slice(0,m)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(ids.length>lim)break;const r=spread(M,ids,U);if(!r)break;if(r.min<1&&best)break;
-      const evc=r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,v=Math.log(evc)+.36*Math.log(r.p)-.012*ids.length-(r.min<1?1:0)-(m<3&&n<3?.06*(3-m):0);if(!best||v>best.v)best={v,r,pt:R.slice(0,m).sort((a,b)=>a-b)};}
+    for(let m=k>5&&one?2:1;m<=Math.min(8,R.length);m++){const S=new Set(R.slice(0,m)),ids=C.filter(c=>inS(c,S)).map(c=>c[0]);if(ids.length>lim)break;const r=spread(M,ids,U);if(!r)break;if(r.min<1&&best)break;
+      const evc=r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,v=score(evc,r.p,r.min,ids.length)-(m<3&&n<3?.06*(3-m):0);if(!best||v>best.v)best={v,r,pt:R.slice(0,m).sort((a,b)=>a-b)};}
     if(best&&best.r.min>=1)out.push({k,f,r:best.r,pt:best.pt});}
-  const E=o=>o.r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,top=(f,g)=>{let b=-1,bv=-1e9;out.forEach((o,i)=>{if(!o.r||o.r.min<1||!g(o))return;const v=f(o);if(v>bv){bv=v;b=i;}});return b;};
-  // おすすめ：2頭以上を当てる券のうち、当たりやすさと戻りの見込みのつり合いがいちばんいいもの（的中率10%以上。なければ全部から）
-  const bal=o=>Math.log(E(o))+.22*Math.log(o.r.p);let best=top(bal,o=>o.k>1&&o.r.p>=.1);if(best<0)best=top(bal,o=>o.k>1);if(best<0)best=top(bal,()=>true);
-  return {L:out,fs,best,hit:top(o=>o.r.p,()=>true),ev:top(E,()=>true),big:top(o=>o.r.min,o=>o.r.p>=.01)};
+  out.sort((a,b)=>a.k-b.k);return Object.assign(pick(M,U,out),{fs});
 }
 const run=g=>{let r=g.next();while(!r.done)r=g.next();return r.value;};
-g.OPT={build,coverGen,evGen,styles,run,KIND,RATE};
+g.OPT={build,kinds,styles,run,KIND,RATE};
 })(typeof window==='undefined'?globalThis:window);

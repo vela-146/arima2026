@@ -26,16 +26,20 @@ function build(d){
   for(const [a,b,o] of d.umatan)add(5,[a,b],o,o,top2(a-1,b-1));
   for(const [a,b,c,o] of d.trio){const [x,y,z]=[a-1,b-1,c-1];add(6,[a,b,c],o,o,[I(x,y,z),I(x,z,y),I(y,x,z),I(y,z,x),I(z,x,y),I(z,y,x)]);}
   d.tri.forEach((o,k)=>{if(o)add(7,O[k].map(v=>v+1),o,o,[k]);});
+  // 同じ枠の2頭の馬連と、その枠のゾロ目の枠連は当たる条件がまったく同じ。たがいの番号を tw に入れておく
+  const uq={};T.forEach((t,q)=>{t.tw=-1;if(t.k===3)uq[t.no.join()]=q;});T.forEach((t,q)=>{if(t.k!==2||t.no[0]!==t.no[1])return;const h=[];for(let i=0;i<N;i++)if(fr(i)+1===t.no[0])h.push(i+1);if(h.length!==2)return;const o=uq[h.join()];if(o!==undefined){t.tw=o;T[o].tw=q;}});
   // 結果ごとに、当たる券の番号
   const cnt=new Int32Array(n+1);for(const t of T)for(const h of t.hit)cnt[h+1]++;for(let i=0;i<n;i++)cnt[i+1]+=cnt[i];const lst=new Int32Array(cnt[n]),pos=cnt.slice();T.forEach((t,q)=>{for(const h of t.hit)lst[pos[h]++]=q;});
-  return {O,n,P,PT,PM,T,cnt,lst,d};
+  return {O,n,P,PT,PM,T,cnt,lst,d,fr:Array.from({length:N},(_,i)=>fr(i)+1)};
 }
+// 当たる条件が同じ券がもう1つあって、そっちも使えてオッズが高い（同じなら馬連）なら、この券は使わない
+const worse=(T,t,use)=>{const o=t.tw>=0?T[t.tw]:null;return !!(o&&use[o.k]&&(o.lo>t.lo||(o.lo===t.lo&&t.k===2)));};
 function rng(s){return ()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const nrm=r=>Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(6.2832*r());
 // 当たる確率をいちばん大きくする。U=100円の数, m=最低の戻り(予算の倍), max=点数の上限, use=使う券種
 function* coverGen(M,U,m,max,use,safe=.97,tries=2000,seed=7){
   const {T,P,n,cnt,lst}=M,K=T.length,cost=new Int32Array(K),ok=new Uint8Array(K);
-  for(let q=0;q<K;q++){const t=T[q],s=(t.k===1||t.k===4)?safe*.98:safe;cost[q]=Math.max(1,Math.ceil(m*U/(t.lo*s)-1e-9));ok[q]=use[t.k]&&cost[q]<=U&&t.p>0?1:0;}
+  for(let q=0;q<K;q++){const t=T[q],s=(t.k===1||t.k===4)?safe*.98:safe;cost[q]=Math.max(1,Math.ceil(m*U/(t.lo*s)-1e-9));ok[q]=use[t.k]&&cost[q]<=U&&t.p>0&&!worse(T,t,use)?1:0;}
   const gain0=new Float64Array(K);for(let q=0;q<K;q++)gain0[q]=ok[q]?T[q].p:0;
   const r=rng(seed);let best=null,cur=null;const RS=250; // RS回ごとに、はじめから組み直す（行き止まりにはまらないように）
   const fill=(S,noise)=>{const un=new Uint8Array(n).fill(1),gain=gain0.slice();let left=U,p=0;const cov=q=>{for(const h of T[q].hit)if(un[h]){un[h]=0;p+=P[h];for(let z=cnt[h];z<cnt[h+1];z++)gain[lst[z]]-=P[h];}left-=cost[q];};
@@ -63,7 +67,7 @@ function stat(M,L,U){
 // 当たる確率が5%より低い券は、計算の誤差で期待値が高く見えやすいので使わない
 const PMIN={1:.5,1.5:.4,2:.3,3:.2,5:.12,10:.06};
 function* evGen(M,U,m,max,use,pmin=PMIN[m]||.1,safe=.97,tp=.05){
-  const {T,P,n}=M,K=T.length,cost=new Int32Array(K),C=[];for(let q=0;q<K;q++){const t=T[q],s=(t.k===1||t.k===4)?safe*.98:safe;cost[q]=Math.max(1,Math.ceil(m*U/(t.lo*s)-1e-9));if(use[t.k]&&cost[q]<=U&&t.p>=tp)C.push(q);}
+  const {T,P,n}=M,K=T.length,cost=new Int32Array(K),C=[];for(let q=0;q<K;q++){const t=T[q],s=(t.k===1||t.k===4)?safe*.98:safe;cost[q]=Math.max(1,Math.ceil(m*U/(t.lo*s)-1e-9));if(use[t.k]&&cost[q]<=U&&t.p>=tp&&!worse(T,t,use))C.push(q);}
   C.sort((a,b)=>T[b].evc-T[a].evc);const top=C.slice(0,60),pool=C.slice(0,420);let best=null,step=0;
   for(const a of top){const un=new Uint8Array(n).fill(1);let S=[a],left=U-cost[a],p=0;for(const h of T[a].hit){un[h]=0;p+=P[h];}
     while(p<pmin&&S.length<max){let b=-1,bv=1e18,bg=0;for(const q of pool)if(cost[q]<=left&&!S.includes(q)){let g=0;for(const h of T[q].hit)if(un[h])g+=P[h];if(g<.004)continue;const v=(cost[q]*(T[a].evc-T[q].evc)/U+1e-4)/Math.min(g,pmin-p+.01);if(v<bv){bv=v;b=q;bg=g;}}if(b<0)break;S.push(b);left-=cost[b];for(const h of T[b].hit)if(un[h]){un[h]=0;p+=P[h];}}
@@ -82,18 +86,20 @@ function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）�
   const D=[]; // [券種, 型の名前, 合う券なら相手の番号の列を返す, 相手をえらぶか]
   const one=n===1,all=t=>t.no.every(I)?[]:null,rest=t=>t.no.filter(x=>!I(x));
   D.push([0,one?'':'それぞれ',t=>I(t.no[0])?[]:null,0]);if(one)D.push([1,'',t=>I(t.no[0])?[]:null,0]);
-  if(n===2){D.push([4,'2頭',all,0]);D.push([3,'2頭',all,0]);}
+  // 枠連は、軸の馬の枠で考える（同じ枠のもう1頭でも当たる）
+  const fs=[...new Set(A.map(a=>M.fr[a]))].sort((a,b)=>a-b),FS=new Set(fs),wr=t=>FS.has(t.no[0])||FS.has(t.no[1])?[FS.has(t.no[0])?t.no[1]:t.no[0]]:null,pair=n===2?fs.length===1?[fs[0],fs[0]]:fs:null;
+  if(n===2){D.push([4,'2頭',all,0]);const z=fs.length===1&&use[2]&&use[3];if(!z)D.push([3,'2頭',all,0]);D.push([2,pair.join('-'),t=>t.no[0]===pair[0]&&t.no[1]===pair[1]?[]:null,0]);}
   if(n>2){D.push([4,'BOX',all,0]);D.push([3,'BOX',all,0]);}
-  D.push([4,'流し',t=>t.no.some(I)?rest(t):null,1]);D.push([3,'流し',t=>t.no.some(I)?rest(t):null,1]);
+  D.push([4,'流し',t=>t.no.some(I)?rest(t):null,1]);D.push([2,'流し',wr,1]);D.push([3,'流し',t=>t.no.some(I)?rest(t):null,1]);
   D.push([5,'1着固定',t=>I(t.no[0])?rest(t):null,1]);
   if(n>2)D.push([6,'BOX',all,0]);
   D.push([6,one?'軸1頭流し':'軸2頭流し',t=>t.no.filter(I).length>=Math.min(2,n)?rest(t):null,1]);
   if(n>2)D.push([7,'BOX',all,0]);
   D.push([7,one?'1着固定':'1・2着固定',one?t=>I(t.no[0])?rest(t):null:t=>I(t.no[0])&&I(t.no[1])?rest(t):null,1]);
-  for(const [k,f,ok,sel] of D){if(!use[k])continue;const C=[];T.forEach((t,q)=>{if(t.k!==k||!(t.p>0))return;const r=ok(t);if(r)C.push([q,r]);});if(!C.length)continue;
+  for(let [k,f,ok,sel] of D){if(!use[k])continue;const C=[];T.forEach((t,q)=>{if(t.k!==k||!(t.p>0))return;const r=ok(t);if(r)C.push([worse(T,t,use)?t.tw:q,r]);});if(!C.length)continue;if(!sel&&C.length===1&&n===2&&T[C[0][0]].k!==k){k=T[C[0][0]].k;f=k===3?'2頭':T[C[0][0]].no.join('-');}
     if(!sel){const r=C.length<=lim?spread(M,C.map(c=>c[0]),U):null;if(r)out.push({k,f,r,pt:[]});else out.push({k,f,r:null,need:C.length});continue;}
     // 相手は、軸と一緒に来る確率の高い順。何頭にするかは、当たりやすさと戻りのつり合いで決める
-    if(Pt&&Pt.length){const S=new Set(Pt.map(x=>x+1)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(!ids.length||!C.some(c=>c[1].length&&c[1].every(x=>S.has(x))))continue;const r=ids.length<=(max||U)?spread(M,ids,U):null;out.push(r?{k,f,r,pt:Pt.map(x=>x+1)}:{k,f,r:null,need:ids.length});continue;}
+    if(Pt&&Pt.length){const S=new Set(k===2?Pt.map(x=>M.fr[x]):Pt.map(x=>x+1)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(!ids.length||!C.some(c=>c[1].length&&c[1].every(x=>S.has(x))))continue;const r=ids.length<=(max||U)?spread(M,ids,U):null;out.push(r?{k,f,r,pt:[...S].sort((a,b)=>a-b)}:{k,f,r:null,need:ids.length});continue;}
     const w={};for(const [q,r] of C)for(const x of r)w[x]=(w[x]||0)+T[q].p;const R=Object.keys(w).map(Number).sort((a,b)=>w[b]-w[a]);let best=null;
     for(let m=k>5&&one?2:1;m<=Math.min(8,R.length);m++){const S=new Set(R.slice(0,m)),ids=C.filter(c=>c[1].every(x=>S.has(x))).map(c=>c[0]);if(ids.length>lim)break;const r=spread(M,ids,U);if(!r)break;if(r.min<1&&best)break;
       const evc=r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,v=Math.log(evc)+.36*Math.log(r.p)-.012*ids.length-(r.min<1?1:0)-(m<3&&n<3?.06*(3-m):0);if(!best||v>best.v)best={v,r,pt:R.slice(0,m).sort((a,b)=>a-b)};}
@@ -101,7 +107,7 @@ function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）�
   const E=o=>o.r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,top=(f,g)=>{let b=-1,bv=-1e9;out.forEach((o,i)=>{if(!o.r||o.r.min<1||!g(o))return;const v=f(o);if(v>bv){bv=v;b=i;}});return b;};
   // おすすめ：2頭以上を当てる券のうち、当たりやすさと戻りの見込みのつり合いがいちばんいいもの（的中率10%以上。なければ全部から）
   const bal=o=>Math.log(E(o))+.22*Math.log(o.r.p);let best=top(bal,o=>o.k>1&&o.r.p>=.1);if(best<0)best=top(bal,o=>o.k>1);if(best<0)best=top(bal,()=>true);
-  return {L:out,best,hit:top(o=>o.r.p,()=>true),ev:top(E,()=>true),big:top(o=>o.r.min,o=>o.r.p>=.01)};
+  return {L:out,fs,best,hit:top(o=>o.r.p,()=>true),ev:top(E,()=>true),big:top(o=>o.r.min,o=>o.r.p>=.01)};
 }
 const run=g=>{let r=g.next();while(!r.done)r=g.next();return r.value;};
 g.OPT={build,coverGen,evGen,styles,run,KIND,RATE};

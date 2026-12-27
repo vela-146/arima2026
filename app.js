@@ -164,8 +164,8 @@ const autoN=u=>S.max||(u<=10?5:u<=50?8:12);
 let job=0;const cache=new Map();
 const units=()=>Math.max(1,Math.floor(S.yen/100));
 function chunk(gen,id,done,prog){const step=()=>{if(id!==job)return;const t=performance.now();let r;do{r=gen.next();}while(!r.done&&performance.now()-t<14);if(r.done)done(r.value);else{prog&&prog(r.value);setTimeout(step,0);}};step();}
-// 使う券種。的中率重視では、ほかの券種があるかぎり単勝・複勝・枠連を使わない
-const useOf=tab=>{if(tab||S.ax.length)return S.use;const v=S.use.map((x,i)=>i<3?0:x);return v.some(Boolean)?v:S.use;};
+// 使う券種。的中率重視では、ほかの券種があるかぎり単勝・複勝を使わない
+const useOf=tab=>{if(tab||S.ax.length)return S.use;const v=S.use.map((x,i)=>i<2?0:x);return v.some(Boolean)?v:S.use;};
 const kk=(m,tab)=>[units(),(tab?'e':'c')+m,autoN(units()),useOf(tab).join('')].join('|');
 function solve(){
   if(wide())S.tab=0;const id=++job,k=kk(S.m,S.tab),U=units();sync();if(S.ax.length){axis(U);return;}const after=r=>{cache.set(k,r);if(id===job){show(r);second(id);}};
@@ -189,7 +189,7 @@ function show(r,tab=S.tab,x=''){if(!x){PLAN=r&&r.L.length?r:null;film.pay();}con
 let AX=null,AI=-1;
 function axis(U){const key=[S.ax,S.pt,U,S.max,useOf(0).join('')].join('|');if(!AX||AX.key!==key){AX=OPT.styles(M,U,S.ax,useOf(0),S.max,S.pt);AX.key=key;AI=AX.best;}axisDraw();}
 function axisDraw(){
-  const a=S.ax.map(i=>i+1).join('・'),B=S.yen-S.yen%100,o=AX.L[AI],W=wide(),form=o=>{const p=o.pt.join('・'),k=o.k;return k<2?a:o.f==='2頭'?a.replace('・',' − '):o.f==='BOX'?a:k===7&&S.ax.length>1?`${a} → ${a} → ${p}`:k===5||k===7?`${a} → ${p}`:`${a} − ${p}`;};
+  const a=S.ax.map(i=>i+1).join('・'),B=S.yen-S.yen%100,o=AX.L[AI],W=wide(),form=o=>{const p=o.pt.join('・'),k=o.k;return k===2?o.pt.length?`${AX.fs.join('・')}枠 − ${p}枠`:o.f.split('-').map(x=>x+'枠').join(' − '):k<2?a:o.f==='2頭'?a.replace('・',' − '):o.f==='BOX'?a:k===7&&S.ax.length>1?`${a} → ${a} → ${p}`:k===5||k===7?`${a} → ${p}`:`${a} − ${p}`;};
   const tag=i=>[i===AX.best?'<i class="tg on">おすすめ</i>':'',i===AX.hit?'<i class="tg">的中率1位</i>':'',i===AX.ev?'<i class="tg">回収率1位</i>':'',i===AX.big&&i!==AX.ev?'<i class="tg">高配当</i>':'',AX.L[i].r.min<1?'<i class="tg">予算割れあり</i>':''].join('');
   $('res').style.opacity=1;PLAN=o?o.r:null;film.pay();
   $('res').innerHTML=!AX.L.some(q=>q.r)?'<p>該当なし</p>':`<table class="wy"><thead><tr><th>買い方</th><th>的中率</th><th>払戻</th><th>回収率</th></tr></thead><tbody>`+AX.L.map((q,i)=>q.r?`<tr data-i="${i}" class="${i===AI?'on':''}"><td><button aria-pressed="${i===AI}"><b>${OPT.KIND[q.k]}</b> ${q.f}</button><small>${form(q)}<span>${q.r.L.length}点</span></small>${tag(i)}</td><td class="n">${pct(q.r.p,q.r.p<.1?1:0)}<small>%</small></td><td class="n">${yenf(q.r.min*B)}${q.r.max*B-q.r.min*B>=100?`<small>〜${yenf(q.r.max*B)}円</small>`:'<i>円</i>'}</td><td class="n">${Math.round(100*q.r.ev)}<small>%</small></td></tr>`:`<tr class="no"><td><b>${OPT.KIND[q.k]}</b> ${q.f}<small>${a}<span>${q.need}点</span></small></td><td colspan="3">${yenf(q.need*100)}円から</td></tr>`).join('')+'</tbody></table>'+(o&&!W?`<h3 class="wh3">${OPT.KIND[o.k]} ${o.f}</h3>`+tickets(o.r,''):'');
@@ -275,7 +275,7 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${D0.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(c[i+1]).toFixed(1)).join('')}" clip-path="url(#cvc)" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${sm?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12270222','a/poster1.jpg?v=12270222','a/poster2.jpg?v=12270222'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12271325','a/poster1.jpg?v=12271325','a/poster2.jpg?v=12271325'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();AX=null;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('arima26',JSON.stringify(s));}catch(e){}};

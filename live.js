@@ -101,7 +101,7 @@ function make(o){
   const err=e=>{on=false;S&&S.stop();cancelAnimationFrame(raf);say('err',String(e&&e.message||e).slice(0,200));};
   async function play(){if(on)return;on=true;cancelAnimationFrame(raf);hist=[];dn=up=0;tr=null;busy=null;try{await go(clock>=T1-.1?T0:clock);if(!on)return;raf=requestAnimationFrame(tick);say('play');}catch(e){err(e);}}
   function stop(){on=false;cancelAnimationFrame(raf);S&&S.stop();if(cur&&cur.D.hold)cur.D.hold();say('stop');}
-  const setRace=g=>{race=new RT.Race(g.S,g.Y,g.n,g.t0,g.dt,{push:g.push,whip:g.whip});};
+  const setRace=g=>{race=new RT.Race(g.S,g.Y,g.n,g.t0,g.dt,{push:g.push,whip:g.whip,out:g.out});};
   // 1頭ずつ見る所が同じ道具で描いたあと、止めていた場面を描き直す
   const repaint=()=>{if(!on&&cur&&!cur.c.f&&R&&race&&lastF>=0)R.draw(race,R.cam(cur.c.n),lastF/2,null);};
   // 天候を変える：背景の動画を読み直して、いまの時刻から続ける

@@ -91,6 +91,19 @@ function pick(M,U,out){
   const bal=o=>Math.log(E(o))+.22*Math.log(o.r.p);let best=top(bal,o=>o.k>1&&o.r.p>=.1);if(best<0)best=top(bal,o=>o.k>1);if(best<0)best=top(bal,()=>true);
   return {L:out,best,hit:top(o=>o.r.p,()=>true),ev:top(E,()=>true),big:top(o=>o.r.min,o=>o.r.p>=.01)};
 }
+// 券種を混ぜる組み方：全部の券に軸の馬を入れて、軸が来たら一緒に当たるようにする。どれか1つ当たれば予算は戻る金額にして、余りは土台の券に足す
+// 軸1頭：単勝＋馬連5点＋3連複6点　軸2頭：その2頭のワイドと馬連＋3連複6点　A=軸の馬番
+function mix(M,U,A,use,max){
+  const {T}=M,N=M.d.win.length,id=new Map();T.forEach((t,q)=>{if(t.p>0)id.set(t.k+':'+t.no.join(),q);});const up=(...a)=>a.sort((x,y)=>x-y);
+  const get=(k,no)=>{if(!use[k])return -1;const q=id.get(k+':'+no.join());return q===undefined?-1:worse(T,T[q],use)?T[q].tw:q;},pp=(k,no)=>{const q=id.get(k+':'+no.join());return q===undefined?0:T[q].p;};
+  const rest=Array.from({length:N},(_,i)=>i+1).filter(x=>!A.includes(x)),[a,b]=A,tri=[];let L;
+  if(A.length===1){const R=rest.map(x=>[x,pp(3,up(a,x))]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,5).map(x=>x[0]);R.forEach((x,i)=>R.forEach((y,j)=>{if(j>i)tri.push(up(a,x,y));}));tri.sort((x,y)=>pp(6,y)-pp(6,x));const d=i=>R[i]?get(3,up(a,R[i])):-1,t=i=>tri[i]?get(6,tri[i]):-1;L=[get(0,[a]),d(0),d(1),t(0),d(2),t(1),d(3),t(2),d(4),t(3),t(4),t(5)];}
+  else{rest.forEach(x=>tri.push(up(a,b,x)));tri.sort((x,y)=>pp(6,y)-pp(6,x));L=[get(4,up(a,b)),get(3,up(a,b)),...tri.slice(0,6).map(x=>get(6,x))];}
+  const S=[];let left=U;for(const q of L){if(q<0||S.length>=(max||12))continue;const c=Math.max(1,Math.ceil(U/T[q].lo-1e-9));if(c<=left){S.push([q,c]);left-=c;}}
+  if(new Set(S.map(x=>T[x[0]].k)).size<2)return null;
+  const Q=left<=.2*U?(S[0][1]+=left,S):alloc(M,S.map(x=>x[0]),U);if(!Q)return null;const r=stat(M,Q.map(x=>x.slice()),U);r.L.sort((x,y)=>x.k-y.k||y.p-x.p);
+  return {k:8,f:'軸',form:A.join('・')+'番軸　'+[...new Set(r.L.map(t=>t.k))].sort((x,y)=>x-y).map(k=>KIND[k]).join('・'),r};
+}
 // ---- 軸を決めていないとき：券種ごとに、いちばんいい組み方を1つずつ ----
 // 流し・フォーメーション・BOXをひととおり試す
 function* kinds(M,U,use,max){
@@ -124,6 +137,7 @@ function* kinds(M,U,use,max){
         if(++step%4===0)yield 0;}
       for(let m=3;m<=4;m++){const A=R.slice(0,m);F(tr(A,A,A),'BOX',J(A));}}
     if(best)out.push({k,f:best.f,form:best.form,r:stat(M,best.L,U)});yield (k+1)/8;}
+  {const w=new Float64Array(N+1);O.forEach((o,i)=>{w[o[0]+1]+=P[i];});let a=1;for(let x=2;x<=N;x++)if(w[x]>w[a])a=x;const r=mix(M,U,[a],use,max);if(r)out.unshift(r);}
   return pick(M,U,out);
 }
 function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）。空なら自動
@@ -150,7 +164,7 @@ function styles(M,U,A,use,max,Pt){ // Pt=自分で選んだ相手（0から）�
     for(let m=k>5&&one?2:1;m<=Math.min(8,R.length);m++){const S=new Set(R.slice(0,m)),ids=C.filter(c=>inS(c,S)).map(c=>c[0]);if(ids.length>lim)break;const r=spread(M,ids,U);if(!r)break;if(r.min<1&&best)break;
       const evc=r.L.reduce((z,t)=>z+t.u*t.evc,0)/U,v=score(evc,r.p,r.min,ids.length)-(m<3&&n<3?.06*(3-m):0);if(!best||v>best.v)best={v,r,pt:R.slice(0,m).sort((a,b)=>a-b)};}
     if(best&&best.r.min>=1)out.push({k,f,r:best.r,pt:best.pt});}
-  out.sort((a,b)=>a.k-b.k);return Object.assign(pick(M,U,out),{fs});
+  out.sort((a,b)=>a.k-b.k);if(n<3){const r=mix(M,U,A.map(x=>x+1),use,max);if(r)out.unshift(r);}return Object.assign(pick(M,U,out),{fs});
 }
 const run=g=>{let r=g.next();while(!r.done)r=g.next();return r.value;};
 g.OPT={build,kinds,styles,run,KIND,RATE};

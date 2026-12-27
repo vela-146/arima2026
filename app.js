@@ -162,7 +162,9 @@ const film=(()=>{
 const S={yen:3000,wx:0,wd:-1,go:-1,gd:-1,use:[1,1,1,1,1,1,1,1],ax:[],pt:[],max:0,horse:0},YQ=[1000,3000,5000,10000,30000],NQ=[[0,'自動'],[3,'3点'],[5,'5点'],[10,'10点'],[20,'20点']];
 let job=0;const cache=new Map();
 const units=()=>Math.max(1,Math.floor(S.yen/100));
-function chunk(gen,id,done){const step=()=>{if(id!==job)return;const t=performance.now();let r;do{r=gen.next();}while(!r.done&&performance.now()-t<14);if(r.done)done(r.value);else setTimeout(step,0);};step();}
+// 画面を止めないように少しずつ計算する。タイマーは裏に回ると1秒に1回まで遅くなるので使わない
+const MC=new MessageChannel();let nx=null;MC.port1.onmessage=()=>{const f=nx;nx=null;if(f)f();};
+function chunk(gen,id,done){const step=()=>{if(id!==job)return;const t=performance.now();let r;do{r=gen.next();}while(!r.done&&performance.now()-t<14);if(r.done)done(r.value);else{nx=step;MC.port2.postMessage(0);}};step();}
 // 券種ごとの買い方を1つの表にする。軸を選んでいれば、その馬の買い方だけ。AI=開いている行、PK=自分で選んだ行（予算を変えても同じ行のまま）
 let AX=null,AI=-1,PK=null,OPEN=false,PLAN=null;
 function solve(){
@@ -274,7 +276,7 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${D0.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(c[i+1]).toFixed(1)).join('')}" clip-path="url(#cvc)" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${sm?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12271347','a/poster1.jpg?v=12271347','a/poster2.jpg?v=12271347'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=['a/poster.jpg?v=12271444','a/poster1.jpg?v=12271444','a/poster2.jpg?v=12271444'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;Object.assign(D,D.g[k]);M=OPT.build(D);cache.clear();AX=null;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;result16();conv();film.going();flow();$('ba').innerHTML='';horses();solve();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('arima26',JSON.stringify(s));}catch(e){}};

@@ -60,7 +60,7 @@ function build(J,o={}){const {B,L,od,GAP}=plan(J,o),K=D.K.slice();K[0]=C0;const 
  // 追い出しとムチ（着順と脚色に合わせる）
  const r=rng((o.seed||1)*7+3),push=[],whip={};od.forEach((h,k)=>{const fade=J.q4[h]-k;push[h]=Math.round(clip((k<3?380:470)-fade*14+r()*70,330,650));if(k<13){const a=2290+Math.round(r()*60),n=3+Math.floor(r()*3);whip[h+1]=k<8?[[a,n],[a+n*7+40+Math.round(r()*24),3+Math.floor(r()*3)]]:[[a+20,n]];}});
  // このレースの時計：ペース（z<0が速い）から、最初の1000mと勝ち時計を決める（映像の進みとのちがいは1割の半分以内）
- const r2=rng((o.seed||1)*13+5),nr=Math.sqrt(-2*Math.log(r2()+1e-12))*Math.cos(6.283185*r2()),lap=Math.round(clip(60.75+1.4*(J.z||0)+.15*nr,58,62.9)*10)/10,fin=Math.round(([153.6,154.8,155.4][o.go??1]+.45*(lap-60.7)+.35*(r2()+r2()-1)*1.6)*10)/10;let kk=0;while(kk<nT-1){let m=-1e9;for(let i=0;i<N;i++)m=Math.max(m,SA[i*nT+kk]);if(m>=1000)break;kk++;}const t1=T0+kk*DT,t2=WIN+GAP[0];
+ const r2=rng((o.seed||1)*13+5),nr=Math.sqrt(-2*Math.log(r2()+1e-12))*Math.cos(6.283185*r2()),lap=Math.round(clip(60.75+1.4*(J.z||0)+.15*nr,58,62.9)*10)/10,fin=Math.round(([153.4,154.0,155.4][o.go??1]+.45*(lap-60.7)+.35*(r2()+r2()-1)*1.6)*10)/10;let kk=0;while(kk<nT-1){let m=-1e9;for(let i=0;i<N;i++)m=Math.max(m,SA[i*nT+kk]);if(m>=1000)break;kk++;}const t1=T0+kk*DT,t2=WIN+GAP[0];
  const ck=t=>t<=0?0:t<=t1?t*lap/t1:t<=t2?lap+(t-t1)*(fin-lap)/(t2-t1):fin+(t-t2);
  return {S:SA,Y:YA,n:nT,t0:T0,dt:DT,order:od,gap:GAP,push,whip,q1:J.q1,q4:J.q4,z:J.z,lap,fin,t1,t2,ck};}
 function race(seed,o={}){const R=rng(seed);let u=R();if(o.win>=0&&D.cum){const c=D.cum,a=o.win*210,p=a?c[a-1]:0;u=(p+(c[a+209]-p)*Math.min(.999999,Math.max(1e-6,u)))/c[c.length-1];}const go=o.go??1,tri=o.tri||(D.cum?drawTri(u):null),J=sim(R,go,tri);return Object.assign(build(J,Object.assign({seed},o)),{seed,J});}

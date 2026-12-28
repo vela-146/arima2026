@@ -190,7 +190,7 @@ function panel(o,B){
   $('bh').innerHTML=`${o.name}<small>${r.n}点　${yenf(B)}円</small>`;
   const st=(l,v,s)=>`<div><dt>${l}</dt><dd>${v}${s?`<small>${s}</small>`:''}</dd></div>`;
   let x=`<dl class="kp">${st('的中率',pct(r.p,1),'%')}${st('元が取れる',pct(r.back,1),'%')}${st('最低の払戻',yen100(r.min*B),'円')}${st('最高の払戻',yen100(r.max*B),'円')}</dl>`;
-  if(z){const q=D.past.near,v=q.row[o.past];x+=`<p class="s pz"><span>人気の割れ方が近い${q.n}レース　的中${pct(v.hit)}%　元が取れた${pct(v.back)}%　最長${v.run}連敗</span><span>過去${D.past.n}レースの回収率${pct(z.rec)}%</span></p>`;}
+  if(z){const q=D.past.near,v=q.row[o.past];x+=`<p class="s pz">${D.fc&&!OD?'':`<span>人気の割れ方が近い${q.n}レース　的中${pct(v.hit)}%　元が取れた${pct(v.back)}%　最長${v.run}連敗</span>`}<span>過去${D.past.n}レースの回収率${pct(z.rec)}%</span></p>`;}
   for(const k of ks){const L=r.L.filter(t=>t.k===k).sort((a,b)=>a.lo-b.lo),y=L.reduce((s,t)=>s+t.u,0)*100;x+=`<table class="bt"><caption>${OPT.KIND[k]}<span>${L.length}点　${yenf(y)}円</span></caption><thead><tr><th>組</th><th>オッズ</th><th>金額</th><th>払戻</th><th></th></tr></thead><tbody>${L.map(t=>`<tr><td class="nos">${nos(t)}</td><td class="n">${odds(t)}</td><td class="n y">${yenf(t.u*100)}</td><td class="n">${yen100(t.u*100*t.lo)}</td><td><button data-q="${t.q}" aria-label="外す">外す</button></td></tr>`).join('')}</tbody></table>`;}
   if(e&&edited(o.id)){const g=k=>{const q=M.id.get(k);return q===undefined?'':`<span class="nos">${OPT.KIND[M.T[q].k]} ${nos(M.T[q])}</span>`;},b0=OPT.make(M,o,units(),null).r;x+=`<div class="edt">${e.add.length?`<p>入れた ${e.add.map(g).join(' ')}</p>`:''}${e.del.length?`<p>外した ${e.del.map(g).join(' ')}</p>`:''}${b0?`<p class="n2">的中率 ${pct(b0.p,1)}→${pct(r.p,1)}%　元が取れる ${pct(b0.back,1)}→${pct(r.back,1)}%　最低の払戻 ${yen100(b0.min*B)}→${yen100(r.min*B)}円</p>`:''}<button id="bun">元に戻す</button></div>`;}
   // 前に出した買い目とのちがい（オッズが動いて入れ替わった組）
@@ -219,8 +219,11 @@ function sync(){
   const press=(id,f)=>document.querySelectorAll('#'+id+' button').forEach((b,i)=>b.setAttribute('aria-pressed',!!f(i)));
   press('yq',i=>YQ[i]===S.yen);press('ax',i=>S.ax.includes(i));press('pt',i=>S.pt.includes(i)||(!S.pt.length&&AXB.includes(i+1)));const A=S.ax.length>0;$('ptw').hidden=!A;$('ptn').textContent=S.pt.length?S.pt.length+'頭':'自動';$('ptc').hidden=!S.pt.length;[...$('pt').children].forEach((b,i)=>b.disabled=S.ax.includes(i));$('axc').hidden=!A;$('axn').textContent=S.ax.map(i=>S.ax.length>2?SN[i]:H[i][0]).join('・');
 }
+// 票が少ないうちは、買い目を予想オッズといまのオッズで切りかえる（1 予想、0 いま）
+let OD=0;const book=()=>OPT.build(OD&&D.fc?{...D,...D.fc}:D);
+function odt(){const f=!!D.fc;$('odt').className=f?'seg':'s';if(f)$('odt').innerHTML=`<button aria-pressed="${OD===1}">予想オッズ</button><button aria-pressed="${OD===0}">${dt()}</button>`;else $('odt').textContent=D.est?'予想オッズ':`オッズ ${dt()}`;}
 function buyInit(){
-  $('odt').textContent=D.est?'予想オッズ':`オッズ ${dt()}`;
+  odt();$('odt').onclick=e=>{const k=[...$('odt').children].indexOf(e.target.closest('button'));if(k<0||!D.fc||OD===1-k)return;OD=1-k;M=book();odt();solve();};
   $('yq').innerHTML=YQ.map(v=>`<button>${v>=10000?v/10000+'万':yenf(v)}円</button>`).join('');$('yq').onclick=e=>{const k=[...$('yq').children].indexOf(e.target.closest('button'));if(k<0)return;S.yen=YQ[k];$('yen').value=yenf(S.yen);solve();};
   const chips=H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');for(const id of ['ax','pt','lf'])$(id).innerHTML=chips;const on=(id,f)=>$(id).onclick=e=>{const k=[...$(id).children].indexOf(e.target.closest('button'));if(k>=0)f(k);};on('ax',setAx);on('pt',setPt);on('lf',k=>{LF=LF.includes(k+1)?LF.filter(x=>x!==k+1):LF.length<(S.lk>5?3:2)?[...LF,k+1]:LF;LN=20;list();});
   $('axc').onclick=()=>{S.ax=[];S.pt=[];solve();};$('ptc').onclick=()=>{S.pt=[];solve();};
@@ -292,12 +295,12 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${D0.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(c[i+1]).toFixed(1)).join('')}" clip-path="url(#cvc)" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${sm?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=BASE+['a/poster.jpg?v=12281034','a/poster1.jpg?v=12281034','a/poster2.jpg?v=12281034'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=BASE+['a/poster.jpg?v=12281229','a/poster1.jpg?v=12281229','a/poster2.jpg?v=12281229'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;film.going();save();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('tds26',JSON.stringify(s));}catch(e){}};
 function boot(d){let s=d&&d.yen?d:null;if(!s)try{s=JSON.parse(localStorage.getItem('tds26'));}catch(e){}if(s&&s.yen>=100&&(s.v===S.v||s.v===2)){const n=s.v===2;for(const k in S)if(s[k]!==undefined&&!(n&&(k==='v'||k==='row')))S[k]=s[k];}$('yen').value=yenf(S.yen);
-  Promise.all(['data.json','static.json','horses.json','flow.json'].map(u=>fetch(BASE+u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}))).then(([a,b,c,f])=>{D=a;ST=b;HX=c;FL=f;M=OPT.build(D);$('wf').innerHTML='<button>全体</button>'+H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');$('wf').onclick=e=>{const k=[...$('wf').children].indexOf(e.target.closest('button'));if(k>=0&&k-1!==FW){FW=k-1;flow();}};
+  Promise.all(['data.json','static.json','horses.json','flow.json'].map(u=>fetch(BASE+u,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}))).then(([a,b,c,f])=>{D=a;ST=b;HX=c;FL=f;OD=D.fc?1:0;M=book();$('wf').innerHTML='<button>全体</button>'+H.map((h,i)=>`<button aria-label="${h[0]}">${cap(i+1)}</button>`).join('');$('wf').onclick=e=>{const k=[...$('wf').children].indexOf(e.target.closest('button'));if(k>=0&&k-1!==FW){FW=k-1;flow();}};
     const g0=S.go>=0&&S.go<4&&S.gd===D.go?S.go:D.go;S.gd=D.go;setGo(g0,true);$('gs').onclick=e=>{const k=[...$('gs').children].indexOf(e.target.closest('button'));if(k>=0&&k!==D.go)setGo(k);};{const w=D.wx||0,k=S.wx>=0&&S.wx<3&&S.wd===w?S.wx:w;S.wd=w;setWx(D.nw?0:k,true);$('wxb').hidden=!!D.nw;}$('ws').onclick=e=>{const k=[...$('ws').children].indexOf(e.target.closest('button'));if(k>=0&&k!==S.wx)setWx(k);};
     result();film.init();buyInit();horses();flow();conv();solve();}).catch(e=>{$('res').innerHTML='<p>数字を読み込めなかった。ページを開き直すと直ることがある。</p>';console.error(e);});}
 boot({});

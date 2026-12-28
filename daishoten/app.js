@@ -28,7 +28,7 @@ const MARK='◎○▲△△△',byWin=()=>[...D.p1.keys()].sort((a,b)=>D.p1[b]-D
 // ---- シミュレーションの結果（15頭） ----
 function result(){const o=byWin(),m=D.p1[o[0]];$('sg1').textContent=oku(D.n);
   $('rk').innerHTML='<table><thead><tr><th></th><th></th><th></th><th class="br"></th><th>勝率</th><th>複勝率</th><th>単勝</th></tr></thead><tbody>'+o.map((i,k)=>`<tr><td class="mk">${MARK[k]||''}</td><td>${cap(i+1)}</td><td class="nm">${H[i][0]}</td><td class="br"><i style="width:${(100*D.p1[i]/m).toFixed(1)}%"></i></td><td class="n">${pw(D.p1[i])}<small>%</small></td><td class="n">${pw(D.p3[i])}<small>%</small></td><td class="n">${D.win[i]==null?'－':od1(D.win[i])}</td></tr>`).join('')+'</tbody></table>';}
-const od1=v=>v>=100?Math.round(v)+'':v.toFixed(1);
+const od1=v=>v.toLocaleString('ja-JP',{minimumFractionDigits:1,maximumFractionDigits:1});
 // ---- 隊列と、コースのどこにいるか ----
 const SKS=[['#17171a','gen','#66686f','#17171a','v','#66686f'],['#189a40','','','#189a40'],['#17171a','h1','#e8391f','#17171a','h1','#e8391f'],['#f3f3f0','sash','#16914a','#16914a','v','#f3f3f0'],['#a2183a','','','#a2183a','h2','#f3f3f0'],['#19130f','h1','#f3f3f0','#d8222a','h1','#f3f3f0'],['#14785a','h2','#f3f3f0','#f3f3f0','h1','#e2331f'],['#f3f3f0','star','#1c4dcc','#f3f3f0','h1','#e4331f'],['#ecd420','sash','#d81c20','#ecd420'],['#6a2c9c','star','#ecd420','#6a2c9c','h1','#ecd420'],['#17171a','h1','#e02a1e','#17171a','h1','#e02a1e'],['#17171a','star','#e22f20','#e22f20'],['#e67cb0','star','#f0d83c','#f3f3f0'],['#86c8e8','v','#a82028','#a82028','h1','#f3f3f0'],['#ecd420','sash','#1f50c8','#ecd420']];
 const silk=n=>{const [b,p,c,s,q,d]=SKS[n-1],B='M14 2h12l5 4-2 7v20H11V13L9 6z',L='M14 2 2 15l6 6 5-7z',R='M26 2l12 13-6 6-5-7z',i='k'+n;let g='',v='';
@@ -295,7 +295,7 @@ function conv(){
     for(const {i,k,y} of L)h+=`<path d="${D0.map((c,j)=>(j?'L':'M')+lx(c[0]).toFixed(1)+' '+ly(c[i+1]).toFixed(1)).join('')}" clip-path="url(#cvc)" stroke="${cols[k]}"/><text x="${W-r+8}" y="${y+5}" style="fill:${cols[k]}">${f[i+1].toFixed(1)}% <tspan style="font-family:'Noto Sans JP',sans-serif;font-size:13px">${sm?SN[i]:H[i][0]}</tspan></text>`;s.innerHTML=h;};draw();if(ro2)ro2.disconnect();ro2=new ResizeObserver(draw);ro2.observe($('cv'));
 }
 // ---- 馬場 ----
-function setWx(k,first){S.wx=k;$('poster').src=BASE+['a/poster.jpg?v=12281229','a/poster1.jpg?v=12281229','a/poster2.jpg?v=12281229'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
+function setWx(k,first){S.wx=k;$('poster').src=BASE+['a/poster.jpg?v=12281240','a/poster1.jpg?v=12281240','a/poster2.jpg?v=12281240'][k];document.querySelectorAll('#ws button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;film.sky();save();}
 function setGo(k,first){D.go=k;document.querySelectorAll('#gs button').forEach((b,i)=>b.setAttribute('aria-pressed',i===k));if(first)return;S.go=k;film.going();save();}
 // ---- 入力を残す ----
 const save=()=>{const s={...S};try{localStorage.setItem('tds26',JSON.stringify(s));}catch(e){}};
